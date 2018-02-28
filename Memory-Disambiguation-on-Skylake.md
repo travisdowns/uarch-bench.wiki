@@ -1,4 +1,4 @@
-Here's a description of observed memory disambiguation behavior on Skylake. Although this has "Skylake" in the title, it is likely the same or similar behavior is shared among nearby-in-time Intel micro-architectures, but I haven't tested it.
+Here's a description of observed memory disambiguation behavior on Skylake. Although this has "Skylake" in the title, it is likely the same or similar behavior is shared among nearby-in-time Intel micro-architectures, but I haven't tested it. You'll probably want to know a bit of x86 assembly to get full value, but the prose should still be understandable even if the assembly isn't.
 
 # The Basics
 
@@ -20,7 +20,13 @@ The basic idea of prediction is to identify loads that with high likelihood don'
 
 Let's try to figure out how Skylake actually works. In fact, I'll jump straight to the conclusion:
 
-Skylake appears to use a hashed _per-PC_ predictor without _exact-PC confirmation_, in combination with a global _watchdog_ predictor that can overrides the per-PC predictor when it is "active".
+**Skylake appears to use a hashed _per-PC_ predictor without _exact-PC confirmation_, in combination with a global _watchdog_ predictor that can overrides the per-PC predictor when it is "active".**
 
 Now we can work backwards to explain piece-by-piece what that abomination of a sentence means, piece by piece. In my own investigation, I very partially reversed engineered the behavior, which allowed me to Google with better terms at which point I came across the ['263 patent](https://patents.google.com/patent/US8549263) from Intel, which accelerated the process since I now was just checking if the Skylake implementation lined up with the patent (hint: it does, mostly), and validating various parameters. So you can probably learn almost as much by reading the patent, but frankly that's not fun and the below is at least backed up by real-world tests.
+
+### Attempt 1
+
+Let's try to write some code that will trigger store-forwarding and hence possibly trigger a store-forwarding mis-speculation. That's easy: just read from a location that was recently written to:
+
+
 
