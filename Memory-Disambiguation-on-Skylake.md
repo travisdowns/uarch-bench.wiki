@@ -28,5 +28,118 @@ Now we can work backwards to explain piece-by-piece what that abomination of a s
 
 Let's try to write some code that will trigger store-forwarding and hence possibly trigger a store-forwarding mis-speculation. That's easy: just read from a location that was recently written to:
 
+```
+mov     DWORD [rsi], 0
+mov     eax, DWORD [rsi]
+mov     DWORD [rsi], 0
+mov     eax, DWORD [rsi]
+...
+```
+
+Here `rsi` points to a page-aligned heap allocated buffer (we only ever touch the first `DWORD` of this buffer).
+
+With this pair of instructions repeated 100 times and run with [[oneshot mode]] in uarch-bench using:
+
+    ./uarch-bench.sh --timer=libpfc --test-name=memory/store-fwd-try/* --extra-events=MACHINE_CLEARS.MEMORY_ORDERING
+
+... we get the following results<sup>1</sup>:
+
+```
+stfwd-try1 @ 0x0x485000
+                     Benchmark   Sample   Cycles   MACHIN
+                    stfwd-try1        1   267.00     0.00
+                    stfwd-try1        2    98.00     0.00
+                    stfwd-try1        3    98.00     0.00
+                    stfwd-try1        4    98.00     0.00
+                    stfwd-try1        5    98.00     0.00
+                    stfwd-try1        6    98.00     0.00
+                    stfwd-try1        7    98.00     0.00
+                    stfwd-try1        8    98.00     0.00
+                    stfwd-try1        9    98.00     0.00
+                    stfwd-try1       10    98.00     0.00
+                    stfwd-try1       11    98.00     0.00
+                    stfwd-try1       12    98.00     0.00
+                    stfwd-try1       13    98.00     0.00
+                    stfwd-try1       14    98.00     0.00
+                    stfwd-try1       15    98.00     0.00
+                    stfwd-try1       16    98.00     0.00
+                    stfwd-try1       17    98.00     0.00
+                    stfwd-try1       18    98.00     0.00
+                    stfwd-try1       19    98.00     0.00
+                    stfwd-try1       20    98.00     0.00
+
+```
+
+The first execution of the code shows a large number of cycles, probably due to missing the L1I cache and other effects of executing cold code. The remaining 19 iterations all execute in exactly 98 iterations, reflecting the fact that stores can occur at one per cycle<sup>2</sup>, and that store-forwarding can happen in parallel with a throughput of at least 1 per cycle. More importantly, we see _zero_ memory ordering clears caused by mis-predicted store forwarding, even on the first run, where the predictors are necessarily cold for this code.
+
+Now perhaps this isn't entirely surprising. The store address in the code above will generally always be available at the moment the store is executed, so we can expect the store data to be available pretty much right away to following load. In order words, it isn't likely the CPU is even going to hoist the load above the store before its address is know, since the address is always known immediately - there is no need to speculate at all here.
+
+So let's slow down the store address, but not the load address so that we might actually see loads being hoisted. We'll do that like this:
+
+```
+; setup: copy rdx into rsi so we can have independent-but-equal store and load addresses
+mov     rdx, rsi 
+
+imul    rdx, 1
+mov     DWORD [rdx], 0
+mov     eax, DWORD [rsi]
+imul    rdx, 1 
+mov     DWORD [rdx], 0
+mov     eax, DWORD [rsi]
+... ; repeat the load/store pair 98 more times
+```
+
+It's similar to the first test, but we use `rdx` as the store address, and in between each store we multiply `rdx` by 1: this is a logical no-op, but it adds 3 cycles of latency to the calculation of the address for the next store, so the store addresses readiness will always be lagging the load address readiness which is identical but uses `rsi` which isn't part of the long `imul` dependency chain.
+
+Here's a typical result:
+
+```
+stfwd-try2 @ 0x0x485400
+                     Benchmark   Sample   Cycles   MACHIN
+                    stfwd-try2        1   447.00     4.00
+                    stfwd-try2        2   304.00     0.00
+                    stfwd-try2        3   304.00     0.00
+                    stfwd-try2        4   304.00     0.00
+                    stfwd-try2        5   304.00     0.00
+                    stfwd-try2        6   304.00     0.00
+                    stfwd-try2        7   304.00     0.00
+                    stfwd-try2        8   303.00     0.00
+                    stfwd-try2        9   304.00     0.00
+                    stfwd-try2       10   304.00     0.00
+                    stfwd-try2       11   304.00     0.00
+                    stfwd-try2       12   304.00     0.00
+                    stfwd-try2       13   304.00     0.00
+                    stfwd-try2       14   303.00     0.00
+                    stfwd-try2       15   304.00     0.00
+                    stfwd-try2       16   304.00     0.00
+                    stfwd-try2       17   304.00     0.00
+                    stfwd-try2       18   304.00     0.00
+                    stfwd-try2       19   304.00     0.00
+                    stfwd-try2       20   303.00     0.00
+```
+
+Finally we are getting some memory speculation failures, even if it's only 4. Although it's the most common, that result isn't the only one though, on repeated runs this result was also common:
+
+```
+stfwd-try2 @ 0x0x485400
+                     Benchmark   Sample   Cycles   MACHIN
+                    stfwd-try2        1   395.00     2.00
+                    stfwd-try2        2   404.00     3.00
+                    stfwd-try2        3   304.00     0.00
+                    stfwd-try2        4   304.00     0.00
+                    stfwd-try2        5   303.00     0.00
+                    stfwd-try2        6   304.00     0.00
+                    stfwd-try2        7   304.00     0.00
+... snip
+```
+
+The overall behavior was fairly consistent though: you'd get a few misspeculation limited usually to the first or second pass though the code, and then zero. In particular, you never see more than 4 mis-speculations in one iteration.
+
+---
+
+<sup>1</sup> These results are fairly representative of repeated runs of this benchmark, although you can see the occasional outlier perhaps reflecting an interrupt or other external event. Some runs have a mix of 98 cycles and 99 cycles, rather than all 98 cycles - there are a lot of micro-architectural details that can make a 1-cycle difference!
+
+<sup>2</sup> This reason this can be less than 100, despite stores executing at a maximum rate of 1 per cycle is itself somewhat interesting: the results are calculating by subtracting measurement overhead based on running the identical measurement code against an empty function. A function call has a minimum latency of about 4 cycles (i.e., back-to-back function calls take at least 4 cycles), but other work can happen in parallel with that cost. The upshot is that an empty function may take the same time as a function with 1-4 cycles of "real work", since the real work cost is hidden by the minimum function call latency. A function that does say 5 cycles of real work will show up as as taking `5 - 4 = 1` cycle of total work, since most of the cost is hidden by the function call latency. There are a couple solutions to this problem, but I'll leave that to another day.
+
 
 
