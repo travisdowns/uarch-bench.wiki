@@ -133,13 +133,32 @@ stfwd-try2 @ 0x0x485400
 ... snip
 ```
 
-The overall behavior was fairly consistent though: you'd get a few misspeculation limited usually to the first or second pass though the code, and then zero. In particular, you never see more than 4 mis-speculations in one iteration.
+Similarly, runs with 3 and then 1 mis-predictions in the first and second samples (followed as usual by all zeros) were also common.
+
+The overall behavior was fairly consistent though: you'd get a few mis-speculations limited usually to the first or second pass though the code, and then zero. In particular, you never see more than 4 mis-speculations in one iteration. The fact we get zero mis-speculations on most subsequent iterations makes sense: at this point the CPU has seen the loads multiple times, and knows they _do_ alias earlier stores<sup>3</sup> and so the loads won't be hoisted.
+
+The big question is: _Why only 4 (or sometimes 2 or 3) mis-speculations on the first iteration?_ Our trick of delaying the store address to force mis-speculations has pretty clearly worked (virtually every run shows mis-speculations), but I would expect _every_ load to mis-speculate here, since we are delaying every store. We are training the predictors to predict "does alias" for future samples, here all our 100 loads live at separate PCs and should have separate predictors<sup>4</sup>. 
+
+Perhaps every mis-prediction causes a small window where no more mis-predictions happen, so we only get a maximum of 1 mis-prediction every 25 loads or so? Let's test it by varying the number of load store pairs.
+
+So I tried this with 20 load store pairs (`--test-name=*/oneshot_try2-20`) instead of 100. The results were very similar to the prior case: many runs with 4 mis-predictions followed by all-zeros, some with the `3, 2, 0, 0, ...` pattern. Some start out with zero for for the first sample, but have 3 or 4 mis-predictions in a later sample. In general though we see about the same number of mispredictions as the case with 100 loads. Only when we drop the number of store-load pairs down very low, e.g., to 4 loads, do we see a reduction in mis-predictions (typically 2). On the other handing, greatly increasing the number of store-load pairs to 1,000 shows again the same `4, 0, 0, ...` pattern (although more consistently: there are fewer `2, 3, ...` and `3, 1, ...` patterns in this case).
+
+One could reasonably conclude that the mis-predictions are thus not spread out among all the store-load pairs, but largely occur at the start, in the first few loads, and then stop occurring at all. It seems there is some global mechanism were mis-speculations earlier in the instruction stream can affect the behavior of later _different_ loads that have never been executed.  We also find that 4 continues to be a _magic number_: we never see samples with more than 4 mis-speculations. 
+
+
+
 
 ---
+
+### Footnotes
 
 <sup>1</sup> These results are fairly representative of repeated runs of this benchmark, although you can see the occasional outlier perhaps reflecting an interrupt or other external event. Some runs have a mix of 98 cycles and 99 cycles, rather than all 98 cycles - there are a lot of micro-architectural details that can make a 1-cycle difference!
 
 <sup>2</sup> This reason this can be less than 100, despite stores executing at a maximum rate of 1 per cycle is itself somewhat interesting: the results are calculating by subtracting measurement overhead based on running the identical measurement code against an empty function. A function call has a minimum latency of about 4 cycles (i.e., back-to-back function calls take at least 4 cycles), but other work can happen in parallel with that cost. The upshot is that an empty function may take the same time as a function with 1-4 cycles of "real work", since the real work cost is hidden by the minimum function call latency. A function that does say 5 cycles of real work will show up as as taking `5 - 4 = 1` cycle of total work, since most of the cost is hidden by the function call latency. There are a couple solutions to this problem, but I'll leave that to another day.
+
+<sup>3</sup> I'm speaking a bit loosely here when I say the predictor knows they alias: I should really say _if the predictor had earlier thought they didn't alias, it would have corrected itself by now_. In this case, however, the vast majority (96 out of 100, usually) the predictor never allowed the load to be hoisted in the first place, and we aren't sure if it's even tracking the aliasing state for loads that it didn't hoist (although we'll investigate it).
+
+<sup>4</sup> Granted, the number of predictors (or more precisely the size of the predictor state) isn't unlimited, so we might expect distinct loads to _alias_ in the predictor tables, but in general these tables are much larger than 4.
 
 
 
