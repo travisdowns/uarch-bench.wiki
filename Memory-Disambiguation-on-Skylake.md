@@ -74,6 +74,8 @@ The first execution of the code shows a large number of cycles, probably due to 
 
 Now perhaps this isn't entirely surprising. The store address in the code above will generally always be available at the moment the store is executed, so we can expect the store data to be available pretty much right away to following load. In order words, it isn't likely the CPU is even going to hoist the load above the store before its address is know, since the address is always known immediately - there is no need to speculate at all here.
 
+### Attempt 2
+
 So let's slow down the store address, but not the load address so that we might actually see loads being hoisted. We'll do that like this:
 
 ```
@@ -159,7 +161,25 @@ In fact, we find the likely origin of the magic number 4 in the section describi
 
 > Similarly, the prediction mechanism may be disabled after a desired ratio of successful to unsuccessful predictions is met. For example, in one embodiment the prediction mechanism is disabled if 4 (corresponding to a 2 bit flush counter, for example) or more mispredictions occurs for every 1024 (corresponding to a 16 bit disambiguation counter, for example) successful predictions. In other embodiments, other techniques may be used to track the success rate of predictions, such as time-dependent counters, in order to determine when to enable or disable the prediction mechanism.
 
-In _one embodiment_ they use a mechanism where 4 mis-predictions in a row<sup>5</sup> will enable the watchdog, which basically means the CPU is running in a conservative mode where loads are never hoisted. That would exactly explain the behavior above: where we never see more than 4 mispredictions. It also explains the various behaviors where we don't see 4 mis-predictions in the first run: the counters described start in some semi-random state: if they are already partway to the threshold it may take less than 4 mis-predictions to enable the watchdog. The other states like `3, 1, 0, 0, ...` or `2, 3, 0, 0, ...`
+In _one embodiment_ they use a mechanism where 4 mis-predictions in a row<sup>5</sup> will enable the watchdog, which basically means the CPU is running in a conservative mode where loads are never hoisted. That would exactly explain the behavior above: where we never see more than 4 mispredictions. It also explains the various behaviors where we don't see 4 mispredictions in the first run: the counters described start in some semi-random state: if they are already partway to the threshold it may take less than 4 mispredictions to enable the watchdog. Runs with outcomes `3, 1, 0, 0, ...` or `3, 2, 0, 0, ...` are probably explained by the fine-grained predictors mostly predicting "aliases", so not enough actual mispredictions occur on the first run to trigger the watchdog, but by the second run the watchdog is enabled.
+
+So our observed results line up exactly with a two-bit counter as the patent describes "in one embodiment". Now about that "one embodiment" thing: it's my experience that many of these CPU technology patents often that exact pattern: they go into considerable detail about "one embodiment", including specific details like the size of the counters, or number of X, or amount of Y, then finish it off with a general "in other embodiments some other unspecified method might be used". The detailed embodiment mention often aligns exactly with the released hardware, as confirmed by later published details, testing etc. I don't know what legal considerations motivate this behavior, but you can see it repeatedly. All that is just to say that the numbers you find in these patents usually aren't picked out of thin-air, and if the tested behavior matches, it's a strong indication that the numbers and mechanism described in the patent may be the ones that appear in actual hardware.
+
+## Training
+
+Now that we have a working theory, let's try to control the watchdog state more explicit and try to make some more measurements to understand its behavior.
+
+One problem we are having is that the watchdog state on entry to the benchmark is unpredictable, affected by the vagaries of whatever happened during the initialization of the `uarch-bench` process. Even if we just tried to trim the benchmark down to a microscopic executable written in assembly that skips even initializing the C library it probably wouldn't help: the fine-grained and watchdog predictors would then just depend on the state of whatever process (e.g., the shell) was running previously on that CPU.
+
+So let's try to _train_ the predictors into a known state before running our benchmark by running some specially crafted code for that purpose!
+
+The more interesting state is probably to train them into the "doesn't alias" state, since then we expect to see our 4 mispredictions consistently in the first run when we run the benchmark. Ideally, the training will train both the fine-grained and watchdog predictors. The latter, being global, should be easy. The fine-grained (per PC) predictors are another matter: how can we train the predictor for the loads in our benchmark using other, unrelated loads? Well, under the assumption that the load address is hashed into some type of small(ish) predictor structure, if we just train with a lot of loads at different addresses, we can hope to collide into most or all of the predictor entries, effectively training the fine-grained predictors for branches they haven't encountered yet.
+
+This assumes, of course, that the predictors don't "confirm" that the accessed entry corresponds to the current PC. For example a predictor might store the PC (or some hash of it, different than the indexing hash) of the load that corresponds to the prediction stored there, and when consulted for a different load that happens to hash to the same entry (a collision), it could detect this and use a conservative default prediction. On the other hand, such a check may be too expensive or require too much storage in the predictor structure (which otherwise pretty much only needs a few bits of counters), so collisions not be detected at all. Let's find out!
+
+We'll train the predictor with a series of loads and stores much like our benchmark, except this time they _won't_ alias (we'll offset them by 8 bytes):
+
+
 
 
 
@@ -175,7 +195,7 @@ In _one embodiment_ they use a mechanism where 4 mis-predictions in a row<sup>5<
 
 <sup>4</sup> Granted, the number of predictors (or more precisely the size of the predictor state) isn't unlimited, so we might expect distinct loads to _alias_ in the predictor tables, but in general these tables are much larger than 4.
 
-<sup>5</sup> Of course, the mispredictions don't need to be in the row: the basic idea is that if the mispredict:predict ratio is worse than 4:1024 the watchdog will eventually become enabled - but 4 _in a row_ should always be enough to trigger the watchdog from any starting state.
+<sup>5</sup> Of course, the mis-predictions don't need to be all in a row: the basic idea is that if the mis-predict:predict ratio is worse than 4:1024 the watchdog will eventually become enabled - but 4 _in a row_ should always be enough to trigger the watchdog from any starting state.
 
 
 
