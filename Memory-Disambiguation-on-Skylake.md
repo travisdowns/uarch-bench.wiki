@@ -141,10 +141,25 @@ The big question is: _Why only 4 (or sometimes 2 or 3) mis-speculations on the f
 
 Perhaps every mis-prediction causes a small window where no more mis-predictions happen, so we only get a maximum of 1 mis-prediction every 25 loads or so? Let's test it by varying the number of load store pairs.
 
-So I tried this with 20 load store pairs (`--test-name=*/oneshot_try2-20`) instead of 100. The results were very similar to the prior case: many runs with 4 mis-predictions followed by all-zeros, some with the `3, 2, 0, 0, ...` pattern. Some start out with zero for for the first sample, but have 3 or 4 mis-predictions in a later sample. In general though we see about the same number of mispredictions as the case with 100 loads. Only when we drop the number of store-load pairs down very low, e.g., to 4 loads, do we see a reduction in mis-predictions (typically 2). On the other handing, greatly increasing the number of store-load pairs to 1,000 shows again the same `4, 0, 0, ...` pattern (although more consistently: there are fewer `2, 3, ...` and `3, 1, ...` patterns in this case).
+So I tried this with 20 load store pairs instead of 100. The results were very similar to the prior case: many runs with 4 mis-predictions followed by all-zeros, some with the `3, 2, 0, 0, ...` pattern. Some start out with zero for for the first sample, but have 3 or 4 mis-predictions in a later sample. In general though we see about the same number of mispredictions as the case with 100 loads. Only when we drop the number of store-load pairs down very low, e.g., to 4 loads, do we see a reduction in mis-predictions (typically 2). On the other handing, greatly increasing the number of store-load pairs to 1,000 shows again the same `4, 0, 0, ...` pattern (although more consistently: there are fewer `2, 3, ...` and `3, 1, ...` patterns in this case). You can try these variants yourself with `--test-name */stfwd-try2-*` on the command line.
 
 One could reasonably conclude that the mis-predictions are thus not spread out among all the store-load pairs, but largely occur at the start, in the first few loads, and then stop occurring at all. It seems there is some global mechanism were mis-speculations earlier in the instruction stream can affect the behavior of later _different_ loads that have never been executed.  We also find that 4 continues to be a _magic number_: we never see samples with more than 4 mis-speculations. 
 
+In fact, Intel describes exactly such a global mechanism in the '263 patent, which they call a _watchdog_. From the first claim:
+
+> first logic to predict a load operation will not conflict with older pending store operations if a saturation counter circuit corresponding to the load operation is at least at a threshold value and a maximum rate of mispredictions has not occurred, wherein the saturation counter circuit is to be incremented if the load operation does not conflict with the older pending store operations;
+>
+> a watchdog flush counter circuit to be decremented if a prediction by the first logic is not correct; and
+>
+> a watchdog disambiguation counter circuit to be incremented if the prediction by the first logic is correct, wherein the first logic is to be disabled if the ratio of the disambiguation counter circuit value and the flush counter circuit value reaches a minimum value.
+
+If you read the rest of the patent, it becomes clear that the _first logic_ they describe above is the regular PC-based predictor tied to a specific load (let's call this the _fine-grained predictor_ from now on). Then the _watchdog_ described in the last paragraph is the global mechanism we are seeing: if the watchdog is **active**, loads will be predicted alias (i.e., will not be hoisted), regardless of whatever prediction is/would be made by the fine-grained predictor.
+
+In fact, we find the likely origin of the magic number 4 in the section describing the detailed operation of the watchdog counter:
+
+> Similarly, the prediction mechanism may be disabled after a desired ratio of successful to unsuccessful predictions is met. For example, in one embodiment the prediction mechanism is disabled if 4 (corresponding to a 2 bit flush counter, for example) or more mispredictions occurs for every 1024 (corresponding to a 16 bit disambiguation counter, for example) successful predictions. In other embodiments, other techniques may be used to track the success rate of predictions, such as time-dependent counters, in order to determine when to enable or disable the prediction mechanism.
+
+In _one embodiment_ they use a mechanism where 4 mis-predictions in a row<sup>5</sup> will enable the watchdog, which basically means the CPU is running in a conservative mode where loads are never hoisted. That would exactly explain the behavior above: where we never see more than 4 mispredictions. It also explains the various behaviors where we don't see 4 mis-predictions in the first run: the counters described start in some semi-random state: if they are already partway to the threshold it may take less than 4 mis-predictions to enable the watchdog. The other states like `3, 1, 0, 0, ...` or `2, 3, 0, 0, ...`
 
 
 
@@ -159,6 +174,8 @@ One could reasonably conclude that the mis-predictions are thus not spread out a
 <sup>3</sup> I'm speaking a bit loosely here when I say the predictor knows they alias: I should really say _if the predictor had earlier thought they didn't alias, it would have corrected itself by now_. In this case, however, the vast majority (96 out of 100, usually) the predictor never allowed the load to be hoisted in the first place, and we aren't sure if it's even tracking the aliasing state for loads that it didn't hoist (although we'll investigate it).
 
 <sup>4</sup> Granted, the number of predictors (or more precisely the size of the predictor state) isn't unlimited, so we might expect distinct loads to _alias_ in the predictor tables, but in general these tables are much larger than 4.
+
+<sup>5</sup> Of course, the mispredictions don't need to be in the row: the basic idea is that if the mispredict:predict ratio is worse than 4:1024 the watchdog will eventually become enabled - but 4 _in a row_ should always be enough to trigger the watchdog from any starting state.
 
 
 
