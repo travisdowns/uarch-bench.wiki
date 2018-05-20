@@ -1,3 +1,4 @@
+```
 Welcome to uarch-bench (e1d92fb-dirty)
 Median CPU speed: 1.499 GHz
 Running benchmarks groups using timer clock
@@ -705,3 +706,4 @@ oneshot-dummy-notouch @ 0x0x494140
  Empty untouched oneshot bench       18     0.00     0.00
  Empty untouched oneshot bench       19     0.00     0.00
  Empty untouched oneshot bench       20   -14.99   -10.00
+```
