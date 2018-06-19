@@ -20,7 +20,7 @@ The basic idea of prediction is to identify loads that with high likelihood don'
 
 Let's try to figure out how Skylake actually works. In fact, I'll jump straight to the conclusion:
 
-**Skylake appears to use a hashed _per-PC_ predictor without _exact-PC confirmation_, in combination with a global _watchdog_ predictor that can overrides the per-PC predictor when it is "active".**
+**Skylake appears to use a hashed _per-PC_ predictor without _exact-PC confirmation_, in combination with a global _watchdog_ predictor that can override the per-PC predictor when it is "active".**
 
 Now we can work backwards to explain piece-by-piece what that abomination of a sentence means, piece by piece. In my own investigation, I very partially reversed engineered the behavior, which allowed me to Google with better terms at which point I came across the ['263 patent](https://patents.google.com/patent/US8549263) from Intel, which accelerated the process since I now was just checking if the Skylake implementation lined up with the patent (hint: it does, mostly), and validating various parameters. So you can probably learn almost as much by reading the patent, but frankly that's not fun and the below is at least backed up by real-world tests.
 
@@ -88,7 +88,7 @@ mov     eax, DWORD [rsi]
 imul    rdx, 1 
 mov     DWORD [rdx], 0
 mov     eax, DWORD [rsi]
-... ; repeat the load/store pair 98 more times
+... ; repeat the imul/load/store triplet 98 more times
 ```
 
 It's similar to the first test, but we use `rdx` as the store address, and in between each store we multiply `rdx` by 1: this is a logical no-op, but it adds 3 cycles of latency to the calculation of the address for the next store, so the store addresses readiness will always be lagging the load address readiness which is identical but uses `rsi` which isn't part of the long `imul` dependency chain.
@@ -155,7 +155,7 @@ In fact, Intel describes exactly such a global mechanism in the '263 patent, whi
 >
 > a watchdog disambiguation counter circuit to be incremented if the prediction by the first logic is correct, wherein the first logic is to be disabled if the ratio of the disambiguation counter circuit value and the flush counter circuit value reaches a minimum value.
 
-If you read the rest of the patent, it becomes clear that the _first logic_ they describe above is the regular PC-based predictor tied to a specific load (let's call this the _fine-grained predictor_ from now on). Then the _watchdog_ described in the last paragraph is the global mechanism we are seeing: if the watchdog is **active**, loads will be predicted alias (i.e., will not be hoisted), regardless of whatever prediction is/would be made by the fine-grained predictor.
+If you read the rest of the patent, it becomes clear that the _first logic_ they describe above is the regular PC-based predictor tied to a specific load (let's call this the _fine-grained predictor_ from now on). Then the _watchdog_ described in the last paragraph is the global mechanism we are seeing: if the watchdog is **active**, loads will be assumed to alias (i.e., will not be hoisted), regardless of whatever prediction is/would be made by the fine-grained predictor.
 
 In fact, we find the likely origin of the magic number 4 in the section describing the detailed operation of the watchdog counter:
 
@@ -175,9 +175,53 @@ So let's try to _train_ the predictors into a known state before running our ben
 
 The more interesting state is probably to train them into the "doesn't alias" state, since then we expect to see our 4 mispredictions consistently in the first run when we run the benchmark. Ideally, the training will train both the fine-grained and watchdog predictors. The latter, being global, should be easy. The fine-grained (per PC) predictors are another matter: how can we train the predictor for the loads in our benchmark using other, unrelated loads? Well, under the assumption that the load address is hashed into some type of small(ish) predictor structure, if we just train with a lot of loads at different addresses, we can hope to collide into most or all of the predictor entries, effectively training the fine-grained predictors for branches they haven't encountered yet.
 
-This assumes, of course, that the predictors don't "confirm" that the accessed entry corresponds to the current PC. For example a predictor might store the PC (or some hash of it, different than the indexing hash) of the load that corresponds to the prediction stored there, and when consulted for a different load that happens to hash to the same entry (a collision), it could detect this and use a conservative default prediction. On the other hand, such a check may be too expensive or require too much storage in the predictor structure (which otherwise pretty much only needs a few bits of counters), so collisions not be detected at all. Let's find out!
+This assumes, of course, that the predictors don't "confirm" that the accessed entry corresponds to the current PC. For example a predictor might store the PC (or some hash of it, different than the indexing hash) of the load that corresponds to the prediction stored there, and when consulted for a different load that happens to hash to the same entry (a collision), it could detect this and use a conservative default prediction. On the other hand, such a check may be too expensive or require too much storage in the predictor structure (which otherwise much only needs a few bits worth of counters per entries), so collisions not be detected at all. Let's find out!
 
-We'll train the predictor with a series of loads and stores much like our benchmark, except this time they _won't_ alias (we'll offset them by 8 bytes):
+First, we'll try to understand the hash function which maps load instructions to predictor entries. As it turns out, this is quite easy.
+
+We use a function like this:
+
+The usual behavior is that we get exactly 1 aliasing misprediction for every outer iteration. That is, after doing the 10,000 training loops, one of two actually aliasing loads immediately following mispredicts. Since we do 10 outer loops, this leads to 10 mispredictions, like so<sup>7</sup>:
+
+    ./uarch-bench.sh --timer=libpfc --test-name=memory/store-fwd-try/stfwd-raw-trained --extra-events=MACHINE_CLEARS.MEMORY_ORDERING
+    ...
+    stfwd-raw-trained @ 0x0x43e800
+                     Benchmark    Sample    Cycles    MACHIN
+             trained loads raw         1 900754.00     10.00
+             trained loads raw         2 900734.00     10.00
+             trained loads raw         3 900734.00     10.00
+             trained loads raw         4 900734.00     10.00
+             trained loads raw         5 900734.00     10.00
+             trained loads raw         6 901820.00     10.00
+             trained loads raw         7 900731.00     10.00
+             trained loads raw         8 900734.00     10.00
+             trained loads raw         9 900734.00     10.00
+             trained loads raw        10 901286.00     12.00
+             trained loads raw        11 900732.00     10.00
+             trained loads raw        12 900732.00     10.00
+             trained loads raw        13 901432.00     11.00
+             trained loads raw        14 905594.00      6.00
+             trained loads raw        15 906903.00      8.00
+             trained loads raw        16 901914.00     10.00
+             trained loads raw        17 900732.00     10.00
+             trained loads raw        18 900733.00     10.00
+             trained loads raw        19 900734.00     10.00
+             trained loads raw        20 901742.00     10.00
+  
+The takeaway here is that **we get one misprediction after training even though the training load is at a different address**. This is surprising. I would expect that the 2 loads in the payload section map to different predictor entires than the training load (indeed, we'll see later that this is the case), and while we expect the training section section to set the watchdog to allow hoisting, I would expect the per-load entry to still prevent it.
+
+It seems that the global aliasing predictor state may actually have three possible values:
+
+1. Hoisting always allowed, regardless of what the predictor says (maybe don't even consult the predictor).
+2. Hoisting may be allowed, but depends on value returned by per-load predictor.
+3. Hoisting disallowed globally (watchdog active).
+
+I don't find any mention of state (1) in the Intel patent, only state (2). Still state (1) might make sense when you have a large working set such that the alias predictor tables usually don't have an entry for loads as they are encountered (the number of loads in the working set exceeds the capacity). If loads rarely or never alias in this code, state (1) allows hoisting based on the observed global behavior, even if the per-load resources are insufficient to track all loads.
+
+The existence of state (1) can also be seen as an effort to conserve predictor resources: if you have a stretch of code (e.g., an unrolled `memcpy`-like loop) where loads never alias earlier stores, you don't really want to use all your per-load resources storing predictions for loads that never alias. Perhaps when you enter state (1) we no longer update the predictor entries, preserving the useful entries from other parts of the code that have more interesting aliasing behavior.
+
+
+and we run it with the `nop-iterator.sh` script, which repeatedly re-assembles the function above, with `NOPCOUNT` varying from 1 to 4000. I grep out the We quickly notice a patter 
 
 
 
@@ -196,6 +240,10 @@ We'll train the predictor with a series of loads and stores much like our benchm
 <sup>4</sup> Granted, the number of predictors (or more precisely the size of the predictor state) isn't unlimited, so we might expect distinct loads to _alias_ in the predictor tables, but in general these tables are much larger than 4.
 
 <sup>5</sup> Of course, the mis-predictions don't need to be all in a row: the basic idea is that if the mis-predict:predict ratio is worse than 4:1024 the watchdog will eventually become enabled - but 4 _in a row_ should always be enough to trigger the watchdog from any starting state.
+
+<sup>6</sup> I used `grep -A5 ' 20.00' output.txt | gawk '{ if (match($0,/NOPCOUNT=(.*) -f/,m)) print m[1] }'` to semi-reliably pick out the values of `NOPCOUNT` which resulted in counts of 20 mispredictions.
+
+<sup>7</sup> There are some outlier runs: this is a common feature of this benchmark. By adding `HW_INTERRUPTS.RECEIVED` I can see that many of the outliers were mispredictions are still 10 or higher are caused by interrupts, but there are also a lot of outliers where mispredictions are _less_ than 10 (yet runtime increases over the nominal behavior) and I don't have an explanation for those. 
 
 
 
