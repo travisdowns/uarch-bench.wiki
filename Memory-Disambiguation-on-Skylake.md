@@ -165,7 +165,7 @@ In _one embodiment_ they use a mechanism where 4 mis-predictions in a row<sup>5<
 
 So our observed results line up exactly with a two-bit counter as the patent describes "in one embodiment". Now about that "one embodiment" thing: it's my experience that many of these CPU technology patents often that exact pattern: they go into considerable detail about "one embodiment", including specific details like the size of the counters, or number of X, or amount of Y, then finish it off with a general "in other embodiments some other unspecified method might be used". The detailed embodiment mention often aligns exactly with the released hardware, as confirmed by later published details, testing etc. I don't know what legal considerations motivate this behavior, but you can see it repeatedly. All that is just to say that the numbers you find in these patents usually aren't picked out of thin-air, and if the tested behavior matches, it's a strong indication that the numbers and mechanism described in the patent may be the ones that appear in actual hardware.
 
-## Training
+## Now With Training
 
 Now that we have a working theory, let's try to control the watchdog state more explicit and try to make some more measurements to understand its behavior.
 
@@ -177,11 +177,74 @@ The more interesting state is probably to train them into the "doesn't alias" st
 
 This assumes, of course, that the predictors don't "confirm" that the accessed entry corresponds to the current PC. For example a predictor might store the PC (or some hash of it, different than the indexing hash) of the load that corresponds to the prediction stored there, and when consulted for a different load that happens to hash to the same entry (a collision), it could detect this and use a conservative default prediction. On the other hand, such a check may be too expensive or require too much storage in the predictor structure (which otherwise much only needs a few bits worth of counters per entries), so collisions not be detected at all. Let's find out!
 
+### Single Training Load, Two Payload Loads
+
 First, we'll try to understand the hash function which maps load instructions to predictor entries. As it turns out, this is quite easy.
 
 We use a function like this:
 
-The usual behavior is that we get exactly 1 aliasing misprediction for every outer iteration. That is, after doing the 10,000 training loops, one of two actually aliasing loads immediately following mispredicts. Since we do 10 outer loops, this leads to 10 mispredictions, like so<sup>7</sup>:
+```
+; separate training and timed regions
+define_bench aliasing_loads_raw
+
+    mov     r8, rdx ; rdx:rax are clobbered by rdpmc macros
+
+    readpmc4_start
+
+    mov     ecx, 10
+
+.outer:
+
+    lea     r11, [rsi + 64]
+    mov     r10, 10000
+    
+    ; training loop
+.train_top:
+%rep 1
+    imul    r11, 1
+    imul    r11, 1
+    imul    r11, 1
+    mov     DWORD [r11], 0
+    mov     eax, DWORD [rsi]
+    nop
+%endrep
+    dec     r10
+    jnz     .train_top
+
+    lea     r9, [rsi + 8]
+
+    ; this lfence is critical because we want to finish all the instructions related to
+    ; training before we start the next section, since otherwise our attempt to delay
+    ; the store may not work (e.g., because the training section will probably end
+    ; with a backlog of imul that will execute and retire 1 every 3 cycles, so we will
+    ; just take the instructions in the next cycle one every 3 cycles, so OoO can't do
+    ; its magic
+    lfence
+    jmp .top
+ALIGN 256
+.top:
+
+    nops
+%rep 2
+    times 5 imul    r9, 1
+    ; payload load(s)
+    mov     DWORD [r9], 0
+    add     eax, DWORD [rsi + 8]
+%endrep
+
+    ;dec     rdi
+    ;jnz     .top
+
+    dec     ecx
+    jnz     .outer
+
+    readpmc4_end
+    store_pfcnow4 r8
+    ret
+    ud2
+```
+
+When run, the usual observed behavior is that we get exactly 1 aliasing misprediction for every outer iteration. That is, after doing the 10,000 training loops, one of two actually aliasing loads immediately following (the _payload_) mispredicts. Since we do 10 outer loops, this leads to 10 mispredictions, like this typical run<sup>7</sup>:
 
     ./uarch-bench.sh --timer=libpfc --test-name=memory/store-fwd-try/stfwd-raw-trained --extra-events=MACHINE_CLEARS.MEMORY_ORDERING
     ...
@@ -210,6 +273,8 @@ The usual behavior is that we get exactly 1 aliasing misprediction for every out
   
 The takeaway here is that **we get one misprediction after training even though the training load is at a different address**. This is surprising. I would expect that the 2 loads in the payload section map to different predictor entires than the training load (indeed, we'll see later that this is the case), and while we expect the training section section to set the watchdog to allow hoisting, I would expect the per-load entry to still prevent it.
 
+**Three States?**
+
 It seems that the global aliasing predictor state may actually have three possible values:
 
 1. Hoisting always allowed, regardless of what the predictor says (maybe don't even consult the predictor).
@@ -220,8 +285,69 @@ I don't find any mention of state (1) in the Intel patent, only state (2). Still
 
 The existence of state (1) can also be seen as an effort to conserve predictor resources: if you have a stretch of code (e.g., an unrolled `memcpy`-like loop) where loads never alias earlier stores, you don't really want to use all your per-load resources storing predictions for loads that never alias. Perhaps when you enter state (1) we no longer update the predictor entries, preserving the useful entries from other parts of the code that have more interesting aliasing behavior.
 
+### Global Predictor Sensitivity
 
-and we run it with the `nop-iterator.sh` script, which repeatedly re-assembles the function above, with `NOPCOUNT` varying from 1 to 4000. I grep out the We quickly notice a patter 
+While we are here, let's check out how many training loads (that don't alias) are needed to put the global predictor back into state (1) during the training phase. Above we use 10,000 loads, but it turns out the tipping point is exactly 1024. When we modify the training count to 1023 (`mov     r10, 1023`), we get results like this:
+
+```
+stfwd-raw-trained @ 0x0x43e800
+                     Benchmark    Sample    Cycles    MACHIN
+             trained loads raw         1  92659.00      6.00
+             trained loads raw         2  92586.00      5.00
+             trained loads raw         3  92584.00      5.00
+             trained loads raw         4  92584.00      5.00
+             trained loads raw         5  92584.00      5.00
+             trained loads raw         6  92584.00      5.00
+             trained loads raw         7  92584.00      5.00
+             ... more lines all like the above
+```
+
+The number of mispredicts is cut in half. What happens it that takes two training loops to get back to state (2) now, so only every other payload suffers a mispredict. This is roughly consistent with the '263 patent, which doesn't directly describe state (1) but does mention a threshold value of 1024 for the global misprediction counter.
+
+### Aliasing Loads
+
+Above, I claimed without further proof that the training and payload loads map to different predictor entries, as the evidence for state (1). Isn't it _possible_, however, for the training load to map to one or more of the payload loads? That would explain why a misprediction occurs (because the per-load predictor used by the payload was also being trained by the training load).
+
+Well let's _look_ exactly this: we'll vary the number of `nop` instructions inserted by the `nops` macro which appears between the training loop and the payload, and then look for some behavior change as we increase the number of nops.
+
+I ran it with `nop-iterator.sh` script, which repeatedly re-assembles the function above, with `NOPCOUNT` varying from 1 to 4000. Just eyeballing the results, everything looks like the usual 10 mispredictions (along with non-repeatable outliers), except for a few runs that have exactly double: 20.0 mispredictions. 
+
+I grep<sup>6</sup> for the `NOPCOUNT` (number of nops) for these 20 mispredict runs, and they are as follows:
+
+```
+91
+347
+603
+859
+1115
+1371
+1627
+1883
+2139
+2395
+2651
+2907
+3163
+3419
+3675
+3931
+```
+
+What's special about this sequence? The gap between successive nop counts is exactly 256. So every time we shift our function by 256 bytes this double mispredict shows up for exactly one alignment. Let's take a look at the code generated for the first interesting nop count of 91. Specifically, let's look at the training load and two payload loads: 
+
+```
+> objdump -drwC -Mintel x86_methods2.o | grep 'eax,DWORD'
+  98:	8b 06                	mov    eax,DWORD PTR [rsi]      <-- the training load
+ 17a:	03 46 08             	add    eax,DWORD PTR [rsi+0x8]  <-- the first payload load
+ 198:	03 46 08             	add    eax,DWORD PTR [rsi+0x8]  <-- the second payload load
+```
+
+There's a bunch more code in that file, but the `grep 'eax,DWORD'` isolates the three loads. The thing to notice is that the address of the training load at `0x98` and the second payload load at `0x198` end in the same byte, i.e., they are some multiple of 256 bytes apart.
+
+All of the other 20 misprediction cases share this trait (with different addresses for the payload load, like `0x298`, etc). We can see what's going here: the mapping to the per-load predictors is apparently very simple: it's just a direct mapping based on the last 8 bits of the address into a 256-entry table, or possibly into a smaller table but which stores the last 8 bits of the address to add a second layer of confirmation to a hit.
+
+Note also that any cases where the _first_ payload load collides with the training load don't cause an extra mis-predict: this load was already mispredicting regardless of the state of the per-load predictor, so we only get the second misprediction when the second load collides. We can add more loads to the payload (e.g., changing `%rep 2` to `%rep 4`) and the same pattern holds: whenever one of the loads ends in the same 8 bits as the training load, a collision occurs and an extra mispredict occurs. 
+
 
 
 
