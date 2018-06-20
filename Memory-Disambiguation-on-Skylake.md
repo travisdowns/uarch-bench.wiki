@@ -74,7 +74,7 @@ stfwd-try1 @ 0x0x485000
 
 ```
 
-The first execution of the code shows a large number of cycles, probably due to missing the L1I cache and other effects of executing cold code. The remaining 19 iterations all execute in exactly 98 iterations, reflecting the fact that stores can occur at one per cycle<sup>2</sup>, and that store-forwarding can happen in parallel with a throughput of at least 1 per cycle. More importantly, we see _zero_ memory ordering clears caused by mis-predicted store forwarding, even on the first run, where the predictors are necessarily cold for this code.
+The first execution of the code shows a large number of cycles, probably due to missing the L1I cache and other effects of executing cold code. The remaining 19 iterations all execute in exactly 98 iterations, reflecting the fact that stores can occur at one per cycle<sup>[2](#user-content-f2)</sup>, and that store-forwarding can happen in parallel with a throughput of at least 1 per cycle. More importantly, we see _zero_ memory ordering clears caused by mis-predicted store forwarding, even on the first run, where the predictors are necessarily cold for this code.
 
 Now perhaps this isn't entirely surprising. The store address in the code above will generally always be available at the moment the store is executed, so we can expect the store data to be available pretty much right away to following load. In order words, it isn't likely the CPU is even going to hoist the load above the store before its address is know, since the address is always known immediately - there is no need to speculate at all here.
 
@@ -141,9 +141,9 @@ stfwd-try2 @ 0x0x485400
 
 Similarly, runs with 3 and then 1 mis-predictions in the first and second samples (followed as usual by all zeros) were also common.
 
-The overall behavior was fairly consistent though: you'd get a few mis-speculations limited usually to the first or second pass though the code, and then zero. In particular, you never see more than 4 mis-speculations in one iteration. The fact we get zero mis-speculations on most subsequent iterations makes sense: at this point the CPU has seen the loads multiple times, and knows they _do_ alias earlier stores<sup>3</sup> and so the loads won't be hoisted.
+The overall behavior was fairly consistent though: you'd get a few mis-speculations limited usually to the first or second pass though the code, and then zero. In particular, you never see more than 4 mis-speculations in one iteration. The fact we get zero mis-speculations on most subsequent iterations makes sense: at this point the CPU has seen the loads multiple times, and knows they _do_ alias earlier stores<sup>[3](#user-content-f3)</sup> and so the loads won't be hoisted.
 
-The big question is: _Why only 4 (or sometimes 2 or 3) mis-speculations on the first iteration?_ Our trick of delaying the store address to force mis-speculations has pretty clearly worked (virtually every run shows mis-speculations), but I would expect _every_ load to mis-speculate here, since we are delaying every store. We are training the predictors to predict "does alias" for future samples, here all our 100 loads live at separate PCs and should have separate predictors<sup>4</sup>. 
+The big question is: _Why only 4 (or sometimes 2 or 3) mis-speculations on the first iteration?_ Our trick of delaying the store address to force mis-speculations has pretty clearly worked (virtually every run shows mis-speculations), but I would expect _every_ load to mis-speculate here, since we are delaying every store. We are training the predictors to predict "does alias" for future samples, here all our 100 loads live at separate PCs and should have separate predictors<sup>[4](#user-content-f4)</sup>. 
 
 Perhaps every mis-prediction causes a small window where no more mis-predictions happen, so we only get a maximum of 1 mis-prediction every 25 loads or so? Let's test it by varying the number of load store pairs.
 
@@ -165,7 +165,7 @@ In fact, we find the likely origin of the magic number 4 in the section describi
 
 > Similarly, the prediction mechanism may be disabled after a desired ratio of successful to unsuccessful predictions is met. For example, in one embodiment the prediction mechanism is disabled if 4 (corresponding to a 2 bit flush counter, for example) or more mispredictions occurs for every 1024 (corresponding to a 16 bit disambiguation counter, for example) successful predictions. In other embodiments, other techniques may be used to track the success rate of predictions, such as time-dependent counters, in order to determine when to enable or disable the prediction mechanism.
 
-In _one embodiment_ they use a mechanism where 4 mis-predictions in a row<sup>5</sup> will enable the watchdog, which basically means the CPU is running in a conservative mode where loads are never hoisted. That would exactly explain the behavior above: where we never see more than 4 mispredictions. It also explains the various behaviors where we don't see 4 mispredictions in the first run: the counters described start in some semi-random state: if they are already partway to the threshold it may take less than 4 mispredictions to enable the watchdog. Runs with outcomes `3, 1, 0, 0, ...` or `3, 2, 0, 0, ...` are probably explained by the fine-grained predictors mostly predicting "aliases", so not enough actual mispredictions occur on the first run to trigger the watchdog, but by the second run the watchdog is enabled.
+In _one embodiment_ they use a mechanism where 4 mis-predictions in a row<sup>[5](#user-content-f1)</sup> will enable the watchdog, which basically means the CPU is running in a conservative mode where loads are never hoisted. That would exactly explain the behavior above: where we never see more than 4 mispredictions. It also explains the various behaviors where we don't see 4 mispredictions in the first run: the counters described start in some semi-random state: if they are already partway to the threshold it may take less than 4 mispredictions to enable the watchdog. Runs with outcomes `3, 1, 0, 0, ...` or `3, 2, 0, 0, ...` are probably explained by the fine-grained predictors mostly predicting "aliases", so not enough actual mispredictions occur on the first run to trigger the watchdog, but by the second run the watchdog is enabled.
 
 So our observed results line up exactly with a two-bit counter as the patent describes "in one embodiment". Now about that "one embodiment" thing: it's my experience that many of these CPU technology patents often that exact pattern: they go into considerable detail about "one embodiment", including specific details like the size of the counters, or number of X, or amount of Y, then finish it off with a general "in other embodiments some other unspecified method might be used". The detailed embodiment mention often aligns exactly with the released hardware, as confirmed by later published details, testing etc. I don't know what legal considerations motivate this behavior, but you can see it repeatedly. All that is just to say that the numbers you find in these patents usually aren't picked out of thin-air, and if the tested behavior matches, it's a strong indication that the numbers and mechanism described in the patent may be the ones that appear in actual hardware.
 
@@ -248,7 +248,7 @@ ALIGN 256
     ud2
 ```
 
-When run, the usual observed behavior is that we get exactly 1 aliasing misprediction for every outer iteration. That is, after doing the 10,000 training loops, one of two actually aliasing loads immediately following (the _payload_) mispredicts. Since we do 10 outer loops, this leads to 10 mispredictions, like this typical run<sup>7</sup>:
+When run, the usual observed behavior is that we get exactly 1 aliasing misprediction for every outer iteration. That is, after doing the 10,000 training loops, one of two actually aliasing loads immediately following (the _payload_) mispredicts. Since we do 10 outer loops, this leads to 10 mispredictions, like this typical run<sup>[7](#user-content-f7)</sup>:
 
     ./uarch-bench.sh --timer=libpfc --test-name=memory/store-fwd-try/stfwd-raw-trained --extra-events=MACHINE_CLEARS.MEMORY_ORDERING
     ...
@@ -316,7 +316,7 @@ Well let's _look_ exactly this: we'll vary the number of `nop` instructions inse
 
 I ran it with `nop-iterator.sh` script, which repeatedly re-assembles the function above, with `NOPCOUNT` varying from 1 to 4000. Just eyeballing the results, everything looks like the usual 10 mispredictions (along with non-repeatable outliers), except for a few runs that have exactly double: 20.0 mispredictions. 
 
-I grep<sup>6</sup> for the `NOPCOUNT` (number of nops) for these 20 mispredict runs, and they are as follows:
+I grep<sup>[6](#user-content-f6)</sup> for the `NOPCOUNT` (number of nops) for these 20 mispredict runs, and they are as follows:
 
 ```
 91
@@ -435,7 +435,7 @@ We're almost there now. Let's use the same `nop-iterator.sh` script, but this ti
 
     VAR=REPCOUNT scripts/nop-iterator.sh | tee tmp/out.mixed
 
-I threw the results<sup>8</sup> into a spreadsheet and plotted REPCOUNT versus cycles/load pair and aliasing mispredictions (shown as mispredictions per 1000 pairs):
+I threw the results<sup>[8](#user-content-f8)</sup> into a spreadsheet and plotted REPCOUNT versus cycles/load pair and aliasing mispredictions (shown as mispredictions per 1000 pairs):
 
 [[/images/mixed.png|REPCOUNT vs. cycles/load pair]]
 
