@@ -46,7 +46,7 @@ With this pair of instructions repeated 100 times and run with [[oneshot mode]] 
 
     ./uarch-bench.sh --timer=libpfc --test-name=memory/store-fwd-try/* --extra-events=MACHINE_CLEARS.MEMORY_ORDERING
 
-... we get the following results<sup>1</sup>:
+... we get the following results<sup>[1](#user-content-f1)</sup>:
 
 ```
 stfwd-try1 @ 0x0x485000
@@ -445,7 +445,7 @@ Given this, we can safely say that the predictor size is 256 entries: since we p
 
 # Summary
 
-* Skylake seems to use a predictor closely aligned with that described in [Intel's '263 patent], with both a global "watchdog" and per-load-address predictors.
+* Skylake seems to use a predictor closely aligned with that described in [Intel's '263 patent](https://patents.google.com/patent/US8549263), with both per-load-address predictors as well as a core-global "watchdog" that can override the per-load behavior.
 * The global watchdog was found to include a state (2) where the per-address predictors are used to determine if any particular load can be hoisted and state (3) where no hoisting occurs for any load, as described in the patent.
 * The watchdog transitions from (2) to (3) when more than 4 mispredictions occur for every 1024 successful load hoisting and vice versa. The implication is that you will rarely see a burst of more than 4 ordering mispredictions in a small section of code, since a transition to state (3) will occur.
 * The global watchdog also seems to include a state (1), not described in the patent, where all loads are eligible for hoisting, without consulting the per-address predictor. Starting at state (2) the core enters state (1) after 1024 successful load hoistings. A single misprediction is enough to return to state (2). The idea here may be to save power by gating the prediction circuitry, to decrease load latency in the presence of earlier-address-unknown stores by executing without waiting for the predictor, or to allow a quicker transition to hoisting all loads when 
@@ -458,21 +458,23 @@ there is a phase change from a mixed-aliasing situation to a no-aliasing one.
 
 ### Footnotes
 
-<sup>1</sup> These results are fairly representative of repeated runs of this benchmark, although you can see the occasional outlier perhaps reflecting an interrupt or other external event. Some runs have a mix of 98 cycles and 99 cycles, rather than all 98 cycles - there are a lot of micro-architectural details that can make a 1-cycle difference!
+<a id="f1"></a><sup>1</sup> These results are fairly representative of repeated runs of this benchmark, although you can see the occasional outlier perhaps reflecting an interrupt or other external event. Some runs have a mix of 98 cycles and 99 cycles, rather than all 98 cycles - there are a lot of micro-architectural details that can make a 1-cycle difference!
 
-<sup>2</sup> This reason this can be less than 100, despite stores executing at a maximum rate of 1 per cycle is itself somewhat interesting: the results are calculating by subtracting measurement overhead based on running the identical measurement code against an empty function. A function call has a minimum latency of about 4 cycles (i.e., back-to-back function calls take at least 4 cycles), but other work can happen in parallel with that cost. The upshot is that an empty function may take the same time as a function with 1-4 cycles of "real work", since the real work cost is hidden by the minimum function call latency. A function that does say 5 cycles of real work will show up as as taking `5 - 4 = 1` cycle of total work, since most of the cost is hidden by the function call latency. There are a couple solutions to this problem, but I'll leave that to another day.
+<a id="f2"></a><sup>2</sup> This reason this can be less than 100, despite stores executing at a maximum rate of 1 per cycle is itself somewhat interesting: the results are calculating by subtracting measurement overhead based on running the identical measurement code against an empty function. A function call has a minimum latency of about 4 cycles (i.e., back-to-back function calls take at least 4 cycles), but other work can happen in parallel with that cost. The upshot is that an empty function may take the same time as a function with 1-4 cycles of "real work", since the real work cost is hidden by the minimum function call latency. A function that does say 5 cycles of real work will show up as as taking `5 - 4 = 1` cycle of total work, since most of the cost is hidden by the function call latency. There are a couple solutions to this problem, but I'll leave that to another day.
 
-<sup>3</sup> I'm speaking a bit loosely here when I say the predictor knows they alias: I should really say _if the predictor had earlier thought they didn't alias, it would have corrected itself by now_. In this case, however, the vast majority (96 out of 100, usually) the predictor never allowed the load to be hoisted in the first place, and we aren't sure if it's even tracking the aliasing state for loads that it didn't hoist (although we'll investigate it).
+<a id="f3"></a><sup>3</sup> I'm speaking a bit loosely here when I say the predictor knows they alias: I should really say _if the predictor had earlier thought they didn't alias, it would have corrected itself by now_. In this case, however, the vast majority (96 out of 100, usually) the predictor never allowed the load to be hoisted in the first place, and we aren't sure if it's even tracking the aliasing state for loads that it didn't hoist (although we'll investigate it).
 
-<sup>4</sup> Granted, the number of predictors (or more precisely the size of the predictor state) isn't unlimited, so we might expect distinct loads to _alias_ in the predictor tables, but in general these tables are much larger than 4.
+<a id="f4"></a><sup>4</sup> Granted, the number of predictors (or more precisely the size of the predictor state) isn't unlimited, so we might expect distinct loads to _alias_ in the predictor tables, but in general these tables are much larger than 4.
 
-<sup>5</sup> Of course, the mis-predictions don't need to be all in a row: the basic idea is that if the mis-predict:predict ratio is worse than 4:1024 the watchdog will eventually become enabled - but 4 _in a row_ should always be enough to trigger the watchdog from any starting state.
+<a id="f5"></a><sup>5</sup> Of course, the mis-predictions don't need to be all in a row: the basic idea is that if the mis-predict:predict ratio is worse than 4:1024 the watchdog will eventually become enabled - but 4 _in a row_ should always be enough to trigger the watchdog from any starting state.
 
-<sup>6</sup> I used `grep -A5 ' 20.00' output.txt | gawk '{ if (match($0,/NOPCOUNT=(.*) -f/,m)) print m[1] }'` to semi-reliably pick out the values of `NOPCOUNT` which resulted in counts of 20 mispredictions.
+<a id="f6"></a><sup>6</sup> I used `grep -A5 ' 20.00' output.txt | gawk '{ if (match($0,/NOPCOUNT=(.*) -f/,m)) print m[1] }'` to semi-reliably pick out the values of `NOPCOUNT` which resulted in counts of 20 mispredictions.
 
-<sup>7</sup> There are some outlier runs: this is a common feature of this benchmark. By adding `HW_INTERRUPTS.RECEIVED` I can see that many of the outliers were mispredictions are still 10 or higher are caused by interrupts, but there are also a lot of outliers where mispredictions are _less_ than 10 (yet runtime increases over the nominal behavior) and I don't have an explanation for those. 
+<a id="f7"></a><sup>7</sup> There are some outlier runs: this is a common feature of this benchmark. By adding `HW_INTERRUPTS.RECEIVED` I can see that many of the outliers were mispredictions are still 10 or higher are caused by interrupts, but there are also a lot of outliers where mispredictions are _less_ than 10 (yet runtime increases over the nominal behavior) and I don't have an explanation for those. 
 
-<sup>8</sup> This time using this nasty pipeline: `egrep 'REPCOUNT|  median' tmp/out.mixed | gawk '{ if (match($0,/REPCOUNT=(.*) -f/,m)) print m[1]; else if (match($0,/median (.*)/,m)) print m[1] m[2] }' | gawk 'NR%2{printf "%s ",$0;next;}1' | xsel -b`.
+<a id="f8"></a><sup>8</sup> This time using this nasty pipeline: `egrep 'REPCOUNT|  median' tmp/out.mixed | gawk '{ if (match($0,/REPCOUNT=(.*) -f/,m)) print m[1]; else if (match($0,/median (.*)/,m)) print m[1] m[2] }' | gawk 'NR%2{printf "%s ",$0;next;}1' | xsel -b`.
 
 
+<br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br>
 
+<sub>_this space left intentionally blank (so that the footnote anchors work)_</sub>
