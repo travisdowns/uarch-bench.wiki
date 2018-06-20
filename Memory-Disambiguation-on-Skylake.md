@@ -1,4 +1,8 @@
-Here's a description of observed memory disambiguation behavior on Skylake. Although this has "Skylake" in the title, it is likely the same or similar behavior is shared among nearby-in-time Intel micro-architectures, but I haven't tested it. You'll probably want to know a bit of x86 assembly to get full value, but the prose should still be understandable even if the assembly isn't.
+Here you'll find a reverse engineering of the memory disambiguation behavior of the Intel Skylake processor, based on micro-benchmarks written in uarch-bench.
+
+Although this only claims to be _definitely_ applicable to Skylake (client), it is likely the same or similar behavior is shared among nearby-in-time Intel micro-architectures, but I haven't tested it. You'll probably want to know a bit of x86 assembly to get full value, but the prose should still be understandable even if the assembly isn't.
+
+This is a long one, so you if don't have time you can [skip to the summary](#summary).
 
 # The Basics
 
