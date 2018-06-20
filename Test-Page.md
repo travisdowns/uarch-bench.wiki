@@ -2,6 +2,7 @@ For tests only<sup>1</sup>.
 
 [Anchor](#foo)
 
+<a href="#awesome-sysadmin">Anchor 2</a> 
 
 ---
 
