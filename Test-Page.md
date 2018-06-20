@@ -1,4 +1,6 @@
-For tests only<sup>1</sup>.
+For tests only<sup>1</sup>. 
+
+[Anchor](#foo)
 
 
 ---
