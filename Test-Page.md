@@ -1,6 +1,6 @@
 For tests only<sup>1</sup>. 
 
-[Anchor](#foo)
+[Anchor](#user-content-test-anchor)
 
 <a href="#awesome-sysadmin">Anchor 2</a> 
 
