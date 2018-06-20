@@ -314,7 +314,7 @@ Above, I claimed without further proof that the training and payload loads map t
 
 Well let's _look_ exactly this: we'll vary the number of `nop` instructions inserted by the `nops` macro which appears between the training loop and the payload, and then look for some behavior change as we increase the number of nops.
 
-I ran it with `nop-iterator.sh` script, which repeatedly re-assembles the function above, with `NOPCOUNT` varying from 1 to 4000. Just eyeballing the results, everything looks like the usual 10 mispredictions (along with non-repeatable outliers), except for a few runs that have exactly double: 20.0 mispredictions. 
+I ran it with [nop-iterator.sh](https://github.com/travisdowns/uarch-bench/blob/master/scripts/nop-iterator.sh) script, which repeatedly re-assembles the function above, with `NOPCOUNT` varying from 1 to 4000. Just eyeballing the results, everything looks like the usual 10 mispredictions (along with non-repeatable outliers), except for a few runs that have exactly double: 20.0 mispredictions. 
 
 I grep<sup>[6](#user-content-f6)</sup> for the `NOPCOUNT` (number of nops) for these 20 mispredict runs, and they are as follows:
 
