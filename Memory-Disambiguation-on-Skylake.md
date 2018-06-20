@@ -360,8 +360,95 @@ Alternately, we might create a loop with a non-aliasing store-load pair which ha
 
 We can, however, combine these two approaches into a single test. One store and one aliasing load and one non-aliasing load. The global state can't stay in (1) or (3) since we have both aliasing and non-aliasing loads. We increase the sequence of store-load triplets until we exceed the predictor tables, at which point something must break: either the non-aliasing loads will stop being hoisted, and performance will tank, or the aliasing loads will be hoisted and mispredicts will skyrocket and performance will tank (if you have followed the global predictor logic up until this point you'll already be able to predict which of the two is likely to occur).
 
+So here's the loop we use (`mixed_loads_raw`):
 
+```
+    lea     r11, [rsi+ 64]
+    mov     rdi, 1000
 
+.top:
+%assign r 1
+%rep REPCOUNT
+    ; rax is always zero in this loop
+    times 2 lea    r11, strict [byte r11 + rax*2 + 0] ; delay the store address
+    mov     DWORD [r11 + rax], eax ; (A) the store to [rsi + 64]
+    mov     r9d, DWORD [rsi + 64]  ; (B) aliasing load
+    nop9                           ; (C)
+    nop6
+    mov     eax, DWORD [rsi]       ; (D) non-aliasing load
+    imul    eax, 1                 ; (E) make the eax dep chain longer
+%if r == (REPCOUNT/2)
+    ; half way through the unroll, we add 19 bytes of nop so that the the aliasing loads
+    ; in the second half of the loop collide with the non-aliasing loads in the second
+    ; half and vice versa. Without this, we'll never get any slowdown, because even though
+    ; we get collisions, the prediction is always exactly correct since aliasing loads collide
+    ; with aliasing loads after "wrap around" (and non-aliasing with aliasing)
+    nop9
+    nop9
+    nop1
+%endif
+%assign r r+1
+%endrep
+
+    dec     rdi
+    jnz     .top
+```
+The key features are a store `(A)` and two loads: aliasing `(B)` and non-aliasing `(D)`.  Some `nop` instructions are strategically added so that each load is exactly 19 bytes away from the previous and subsequent loads, and consequently the whole repeated section is 38 bytes. Since 19 is relatively prime to 256, we'll visit all the possible 256 final address bytes before repeating any. That is, we won't get any predictor collisions before all predictor entries have been visited, for a power-of-two sized table and a direct mapping scheme.
+
+When everything is working well the whole repeated section runs in about 6 cycles, limited by the two 3-cycle `lea` operations in the dependency chain involving `r11`. The store, loads, `nop` and `imul` instructions don't really cost anything since they easily fit into the ample spare execution cycles provided by the 6-cycle minimum latency.
+
+Indeed, for `REPCOUNT=10`, that's exactly what we see:
+
+```
+stfwd-raw-mixed @ 0x0x43e9c0
+                     Benchmark    Sample    Cycles    MACHIN
+            mixed aliasing raw         1  61475.00     12.00
+            mixed aliasing raw         2  60390.00      9.00
+            mixed aliasing raw         3  60431.00     10.00
+            mixed aliasing raw         4  60390.00      9.00
+            mixed aliasing raw         5  60431.00     10.00
+            mixed aliasing raw         6  60431.00     10.00
+            mixed aliasing raw         7  60390.00      9.00
+            mixed aliasing raw         8  60431.00     10.00
+            mixed aliasing raw         9  60389.00      9.00
+            mixed aliasing raw        10  60431.00     10.00
+            mixed aliasing raw        11  60390.00      9.00
+            mixed aliasing raw        12  60431.00     10.00
+            mixed aliasing raw        13  60390.00      9.00
+            mixed aliasing raw        14  60431.00     10.00
+            mixed aliasing raw        15  60389.00      9.00
+            mixed aliasing raw        16  60431.00     10.00
+            mixed aliasing raw        17  60390.00      9.00
+            mixed aliasing raw        18  60431.00     10.00
+            mixed aliasing raw        19  60390.00      9.00
+            mixed aliasing raw        20  60431.00     10.00
+            mixed aliasing raw    median  60431.00     10.00
+```
+
+Divide by `10,000` because there are 10 unrolled load pairs times 1000 iterations, and you get ~6.04 cycles/load pair. Note also there are 9 or 10 memory ordering clears per 1000 iterations. This happens because every ~1024 load pairs, we switch from global state (2) to global state (1) and subsequently get a single misprediction before switching back to state (2). We saw this before in the trained tests, but here the aliasing and non-aliasing loads are interleaved and equal in number, which tells us something new: **the counter that tracks successful hoisting in order to change from state (2) to state (3) isn't affected by non-hoisted aliasing loads**. This apparently means that any workload of mixed aliasing and non-aliasing loads will get occasional single mis-predictions (after ~1024 hoisted loads) as we flip into state (1). This effect actually most of the `.04` in the measured `6.04` cycles: 10 mispredictions adds about 360 extra cycles to the runtime.
+
+We're almost there now. Let's use the same `nop-iterator.sh` script, but this time vary `REPCOUNT` from 1 to 1,000 to see if there is a phase change in behavior. Note that each `REPCOUNT` accounts for 2 loads. Here's the command I used:
+
+    VAR=REPCOUNT scripts/nop-iterator.sh | tee tmp/out.mixed
+
+I threw the results<sup>8</sup> into a spreadsheet and plotted REPCOUNT versus cycles/load pair and aliasing mispredictions (shown as mispredictions per 1000 pairs):
+
+[[/images/mixed.png|REPCOUNT vs. cycles/load pair]]
+
+The effect here is very clear. Right at a `REPCOUNT` of 128 (i.e., 256 loads in the loop body), we see a slowdown in performance from the baseline of 6 cycles, increasing smoothly to 16 cycles at `REPCOUNT` of 256 (512 loads). The slowdown is entirely due to aliasing loads not being hoisted any more as the per-load predictor for a non-aliasing load collides with an aliasing load earlier in the sequence. At the same time, the mis-predicted loads start dropping off to zero, since these are caused by entering state (1) which needs 1024 hoisted loads to occur: as hoisted loads become less frequent, state (1) transitions become less frequent and drop off to zero when the hoisting stops completely at `REPCOUNT` 256. 
+
+Given this, we can safely say that the predictor size is 256 entries: since we predict perfectly up to 256 loads. Note also that when aliasing and non-aliasing loads collide, the predictor predicts "aliases" which makes sense: the penalty for an incorrect hoist is large, so the predictors are biased towards not hoisting if any aliasing has been observed (the patents mention 15 consecutive non-aliasing loads before the predictor will allow aliasing, and other test performed but not described here seem roughly consistent with a figure in that range).
+
+# Summary
+
+* Skylake seems to use a predictor closely aligned with that described in [Intel's '263 patent], with both a global "watchdog" and per-load-address predictors.
+* The global watchdog was found to include a state (2) where the per-address predictors are used to determine if any particular load can be hoisted and state (3) where no hoisting occurs for any load, as described in the patent.
+* The watchdog transitions from (2) to (3) when more than 4 mispredictions occur for every 1024 successful load hoisting and vice versa. The implication is that you will rarely see a burst of more than 4 ordering mispredictions in a small section of code, since a transition to state (3) will occur.
+* The global watchdog also seems to include a state (1), not described in the patent, where all loads are eligible for hoisting, without consulting the per-address predictor. Starting at state (2) the core enters state (1) after 1024 successful load hoistings. A single misprediction is enough to return to state (2). The idea here may be to save power by gating the prediction circuitry, to decrease load latency in the presence of earlier-address-unknown stores by executing without waiting for the predictor, or to allow a quicker transition to hoisting all loads when 
+there is a phase change from a mixed-aliasing situation to a no-aliasing one.
+* The size of the per-address predictor is 256 entries and the "hash function" from address to entry is simply taking the bottom 8-bits of the address (the first byte of the load instruction).
+* Unsurprisingly, load-op instructions are subject to prediction and are generally treated as load instructions.
+* The aliasing misprediction cost was generally 32 or 33 cycles, considerably worse than say a branch misprediction which usually introduces only a 16-20 cycle front-end bubble.
 
 ---
 
@@ -380,6 +467,8 @@ We can, however, combine these two approaches into a single test. One store and 
 <sup>6</sup> I used `grep -A5 ' 20.00' output.txt | gawk '{ if (match($0,/NOPCOUNT=(.*) -f/,m)) print m[1] }'` to semi-reliably pick out the values of `NOPCOUNT` which resulted in counts of 20 mispredictions.
 
 <sup>7</sup> There are some outlier runs: this is a common feature of this benchmark. By adding `HW_INTERRUPTS.RECEIVED` I can see that many of the outliers were mispredictions are still 10 or higher are caused by interrupts, but there are also a lot of outliers where mispredictions are _less_ than 10 (yet runtime increases over the nominal behavior) and I don't have an explanation for those. 
+
+<sup>8</sup> This time using this nasty pipeline: `egrep 'REPCOUNT|  median' tmp/out.mixed | gawk '{ if (match($0,/REPCOUNT=(.*) -f/,m)) print m[1]; else if (match($0,/median (.*)/,m)) print m[1] m[2] }' | gawk 'NR%2{printf "%s ",$0;next;}1' | xsel -b`.
 
 
 
