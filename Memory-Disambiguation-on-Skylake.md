@@ -46,7 +46,7 @@ On entry to the above code, `rsi` holds the address of a page-aligned heap alloc
 
 With this pair of instructions repeated 100 times and run with [[oneshot mode]] in uarch-bench using:
 
-    ./uarch-bench.sh --timer=libpfc --test-name=memory/store-fwd-try/* --extra-events=MACHINE_CLEARS.MEMORY_ORDERING
+    ./uarch-bench.sh --timer=libpfc --test-name=memory/store-fwd-try/stfwd-try1 --extra-events=MACHINE_CLEARS.MEMORY_ORDERING
 
 ... we get the following results<sup>[1](#user-content-f1)</sup>:
 
@@ -75,6 +75,8 @@ stfwd-try1 @ 0x0x485000
                     stfwd-try1       20    98.00     0.00
 
 ```
+
+The last column, with heading `MACHIN` is the number of `MACHINE_CLEARS.MEMORY_ORDERING` events which occurred during the sample - this applies for all the remaining testes as well. Yes, the name [could be better](https://github.com/travisdowns/uarch-bench/issues/50). 
 
 The first execution of the code shows a large number of cycles compared to the subsequent runs, probably due to missing the L1I cache and other effects of executing cold code<sup>[1.5](#user-content-f1.5)</sup>. The remaining 19 iterations all execute in exactly 98 iterations, reflecting the fact that stores can occur at one per cycle<sup>[2](#user-content-f2)</sup>, and that store-forwarding can happen in parallel with a throughput of at least 1 per cycle. More importantly, we see _zero_ memory ordering clears caused by mispredicted store forwarding, even on the first run, where the predictors are necessarily cold for this code.
 
