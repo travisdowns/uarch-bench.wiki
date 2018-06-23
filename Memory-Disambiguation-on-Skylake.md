@@ -26,23 +26,23 @@ The motivation for prediction is to identify loads that with high likelihood don
 
 Let's try to figure out how Skylake actually works. In fact, I'll jump straight to the conclusion:
 
-**Skylake appears to use a hashed _per-load_ (instruction address) aliasing predictor without _exact instruction confirmation_, in combination with a core-global _watchdog_ component that can override the per-PC predictor when it is "active".**
+**Skylake appears to use a 256-entry hashed _per-load-address<sup>[0.5](#user-content-f0.5)</sup>_ memory-aliasing predictor without _exact instruction confirmation_, in combination with a core-global _watchdog_ component that can override the per-PC predictor when it is "active".**
 
-Now we can work backwards to explain piece-by-piece what that abomination of a sentence means, piece by piece. In my own investigation, I did a very basic initial reverse engineering, which allowed me to Google with better terms at which point I came across the ['263 patent](https://patents.google.com/patent/US8549263) from Intel, which accelerated the process since I now was just checking if the Skylake implementation lined up with the patent (hint: it does, mostly), and validating various parameters. So you can probably learn almost as much by reading the patent, but frankly that's not fun and the below is at least backed up by real-world tests.
+Now we can work backwards to explain piece-by-piece what that abomination of a sentence means, piece by piece. In my own investigation, I did a very basic initial reverse engineering, which allowed me to Google using more specific terms at which point I came across the ['263 patent](https://patents.google.com/patent/US8549263) from Intel, which accelerated the process since I now was just checking if the Skylake implementation lined up with the patent (hint: it does, mostly), and validating various parameters. So you can probably learn almost as much by reading the patent, but frankly that's not fun and the below is at least backed up by real-world tests.
 
 ### Attempt 1
 
 Let's try to write some code that will trigger store-forwarding and hence possibly trigger a store-forwarding mis-speculation. That's easy: just read from a location that was recently written to:
 
 ```
-mov     DWORD [rsi], 0
-mov     eax, DWORD [rsi]
+mov     DWORD [rsi], 0    # store 0 to location pointed to by rsi
+mov     eax, DWORD [rsi]  # load from that same location into eax
 mov     DWORD [rsi], 0
 mov     eax, DWORD [rsi]
 ...
 ```
 
-Here `rsi` points to a page-aligned heap allocated buffer (we only ever touch the first `DWORD` of this buffer).
+On entry to the above code, `rsi` holds the address of a page-aligned heap allocated buffer (we only ever touch the first `DWORD` of this buffer).
 
 With this pair of instructions repeated 100 times and run with [[oneshot mode]] in uarch-bench using:
 
@@ -76,13 +76,13 @@ stfwd-try1 @ 0x0x485000
 
 ```
 
-The first execution of the code shows a large number of cycles, probably due to missing the L1I cache and other effects of executing cold code. The remaining 19 iterations all execute in exactly 98 iterations, reflecting the fact that stores can occur at one per cycle<sup>[2](#user-content-f2)</sup>, and that store-forwarding can happen in parallel with a throughput of at least 1 per cycle. More importantly, we see _zero_ memory ordering clears caused by mispredicted store forwarding, even on the first run, where the predictors are necessarily cold for this code.
+The first execution of the code shows a large number of cycles compared to the subsequent runs, probably due to missing the L1I cache and other effects of executing cold code<sup>[1.5](#user-content-f1.5)</sup>. The remaining 19 iterations all execute in exactly 98 iterations, reflecting the fact that stores can occur at one per cycle<sup>[2](#user-content-f2)</sup>, and that store-forwarding can happen in parallel with a throughput of at least 1 per cycle. More importantly, we see _zero_ memory ordering clears caused by mispredicted store forwarding, even on the first run, where the predictors are necessarily cold for this code.
 
-Now perhaps this isn't entirely surprising. The store address in the code above will generally always be available at the moment the store is executed, so we can expect the store data to be available pretty much right away to following load. In order words, it isn't likely the CPU is even going to hoist the load above the store before its address is know, since the address is always known immediately - there is no need to speculate at all here.
+Now perhaps this isn't entirely surprising. The store address in the code above will generally always be available at the moment the store is executed, so we can expect the store data to be available pretty much right away to the following load. In other words, it isn't likely the CPU is even going to hoist the load above the store before its address is known, since the address is always known immediately - there is no need to speculate at all here.
 
 ### Attempt 2
 
-So let's slow down the store address, but not the load address so that we might actually see loads being hoisted. We'll do that like this:
+So let's delay the availability of the store address, but not the load address so that we might actually see loads being hoisted. We'll do that like this:
 
 ```
 ; setup: copy rdx into rsi so we can have independent-but-equal store and load addresses
@@ -151,7 +151,7 @@ Perhaps every misprediction causes a small window where no more mispredictions h
 
 So I tried this with 20 load store pairs instead of 100. The results were very similar to the prior case: many runs with 4 mispredictions followed by all-zeros, some with the `3, 2, 0, 0, ...` pattern. Some start out with zero for for the first sample, but have 3 or 4 mispredictions in a later sample. In general though we see about the same number of mispredictions as the case with 100 loads. Only when we drop the number of store-load pairs down very low, e.g., to 4 loads, do we see a reduction in mispredictions (typically 2). On the other handing, greatly increasing the number of store-load pairs to 1,000 shows again the same `4, 0, 0, ...` pattern (although more consistently: there are fewer `2, 3, ...` and `3, 1, ...` patterns in this case). You can try these variants yourself with `--test-name */stfwd-try2-*` on the command line.
 
-One could reasonably conclude that the mispredictions are thus not spread out among all the store-load pairs, but largely occur at the start, in the first few loads, and then stop occurring at all. It seems there is some global mechanism were mis-speculations earlier in the instruction stream can affect the behavior of later _different_ loads that have never been executed.  We also find that 4 continues to be a _magic number_: we never see samples with more than 4 mis-speculations. 
+One could reasonably conclude that the mispredictions are thus not spread out among all the store-load pairs, but largely occur at the start, in the first few loads, and then stop occurring at all. It seems there is some global mechanism where mis-speculations earlier in the instruction stream can affect the behavior of later _different_ loads that have never been executed.  We also find that 4 continues to be a _magic number_: we never see samples with more than 4 mis-speculations. 
 
 In fact, Intel describes exactly such a global mechanism in the '263 patent, which they call a _watchdog_. From the first claim:
 
@@ -169,7 +169,7 @@ In fact, we find the likely origin of the magic number 4 in the section describi
 
 In _one embodiment_ they use a mechanism where 4 mispredictions in a row<sup>[5](#user-content-f1)</sup> will enable the watchdog, which basically means the CPU is running in a conservative mode where loads are never hoisted. That would exactly explain the behavior above: where we never see more than 4 mispredictions. It also explains the various behaviors where we don't see 4 mispredictions in the first run: the counters described start in some semi-random state: if they are already partway to the threshold it may take less than 4 mispredictions to enable the watchdog. Runs with outcomes `3, 1, 0, 0, ...` or `3, 2, 0, 0, ...` are probably explained by the fine-grained predictors mostly predicting "aliases", so not enough actual mispredictions occur on the first run to trigger the watchdog, but by the second run the watchdog is enabled.
 
-So our observed results line up exactly with a two-bit counter as the patent describes "in one embodiment". Now about that "one embodiment" thing: it's my experience that many of these CPU technology patents often that exact pattern: they go into considerable detail about "one embodiment", including specific details like the size of the counters, or number of X, or amount of Y, then finish it off with a general "in other embodiments some other unspecified method might be used". The detailed embodiment mention often aligns exactly with the released hardware, as confirmed by later published details, testing etc. I don't know what legal considerations motivate this behavior, but you can see it repeatedly. All that is just to say that the numbers you find in these patents usually aren't picked out of thin-air, and if the tested behavior matches, it's a strong indication that the numbers and mechanism described in the patent may be the ones that appear in actual hardware.
+So our observed results line up exactly with a two-bit counter as the patent describes "in one embodiment". Now about that "one embodiment" thing: it's my experience that many of these CPU technology patents often have that exact pattern: they go into considerable detail about "one embodiment", including specific details like the size of the counters, or number of X, or amount of Y, then finish it off with a general "in other embodiments some other unspecified method might be used". The detailed embodiment mention often aligns exactly with the released hardware, as confirmed by later published details, testing etc. I don't know what legal considerations motivate this behavior, but you can see it repeatedly. All that is just to say that the numbers you find in these patents usually aren't picked out of thin-air, and if the tested behavior matches, it's a strong indication that the numbers and mechanism described in the patent may be the ones that appear in actual hardware.
 
 ## Now With Training
 
@@ -350,7 +350,7 @@ What's special about this sequence? The gap between successive nop counts is exa
 
 There's a bunch more code in that file, but the `grep 'eax,DWORD'` isolates the three loads. The thing to notice is that the address of the training load at `0x98` and the second payload load at `0x198` end in the same byte, i.e., they are some multiple of 256 bytes apart.
 
-All of the other 20 misprediction cases share this trait (with different addresses for the payload load, like `0x298`, etc). We can see what's going here: the mapping to the per-load predictors is apparently very simple: it's just a direct mapping based on the last 8 bits of the address into a 256-entry table, or possibly into a smaller table but which stores the last 8 bits of the address to add a second layer of confirmation to a hit.
+All of the other 20 misprediction cases share this trait (with different addresses for the payload load, like `0x298`, etc). We can see what's going here: the mapping to the per-load predictors is apparently very simple: it's just a direct mapping based on the last 8 bits of the address into a 256-entry table, or possibly instead into a smaller table which stores the last 8 bits of the address to add a second layer of confirmation to a hit.
 
 Note also that any cases where the _first_ payload load collides with the training load don't cause an extra mispredict: this load was already mispredicting regardless of the state of the per-load predictor, so we only get the second misprediction when the second load collides. We can add more loads to the payload (e.g., changing `%rep 2` to `%rep 4`) and the same pattern holds: whenever one of the loads ends in the same 8 bits as the training load, a collision occurs and an extra mispredict occurs. 
 
@@ -443,24 +443,28 @@ I threw the results<sup>[8](#user-content-f8)</sup> into a spreadsheet and plott
 
 The effect here is very clear. Right at a `REPCOUNT` of 128 (i.e., 256 loads in the loop body), we see a slowdown in performance from the baseline of 6 cycles, increasing smoothly to 16 cycles at `REPCOUNT` of 256 (512 loads). The slowdown is entirely due to aliasing loads not being hoisted any more as the per-load predictor for a non-aliasing load collides with an aliasing load earlier in the sequence. At the same time, the mispredicted loads start dropping off to zero, since these are caused by entering state (1) which needs 1024 hoisted loads to occur: as hoisted loads become less frequent, state (1) transitions become less frequent and drop off to zero when the hoisting stops completely at `REPCOUNT` 256. 
 
-Given this, we can safely say that the predictor size is 256 entries: since we predict perfectly up to 256 loads. Note also that when aliasing and non-aliasing loads collide, the predictor predicts "aliases" which makes sense: the penalty for an incorrect hoist is large, so the predictors are biased towards not hoisting if any aliasing has been observed (the patents mention 15 consecutive non-aliasing loads before the predictor will allow aliasing, and other test performed but not described here seem roughly consistent with a figure in that range).
+Given this, we can safely say that the predictor size is 256 entries: since we predict perfectly up to 256 loads. Note also that when aliasing and non-aliasing loads collide, the predictor predicts "aliases" which makes sense: the penalty for an incorrect hoist is large, so the predictors are biased towards not hoisting if any aliasing has been observed (the patents mention 15 consecutive non-aliasing loads before the predictor will allow aliasing, and another test performed but not described here seem roughly consistent with a figure in that range).
 
 # Summary
 
 * Skylake seems to use a predictor closely aligned with that described in [Intel's '263 patent](https://patents.google.com/patent/US8549263), with both per-load-address predictors as well as a core-global "watchdog" that can override the per-load behavior.
 * The global watchdog was found to include a state (2) where the per-address predictors are used to determine if any particular load can be hoisted and state (3) where no hoisting occurs for any load, as described in the patent.
-* The watchdog transitions from (2) to (3) when more than 4 mispredictions occur for every 1024 successful load hoisting and vice versa. The implication is that you will rarely see a burst of more than 4 ordering mispredictions in a small section of code, since a transition to state (3) will occur.
+* The watchdog transitions from (2) to (3) when more than 4 mispredictions occur for every 1024 successfully hoisted loads and vice versa. The implication is that you will rarely see a burst of more than 4 ordering mispredictions in a small section of code, since a transition to state (3) will occur.
 * The global watchdog also seems to include a state (1), not described in the patent, where all loads are eligible for hoisting, without consulting the per-address predictor. Starting at state (2) the core enters state (1) after 1024 successful load hoistings. A single misprediction is enough to return to state (2). The idea here may be to save power by gating the prediction circuitry, to decrease load latency in the presence of earlier-address-unknown stores by executing without waiting for the predictor, or to allow a quicker transition to hoisting all loads when 
 there is a phase change from a mixed-aliasing situation to a no-aliasing one.
 * The size of the per-address predictor is 256 entries and the "hash function" from address to entry is simply taking the bottom 8-bits of the address (the first byte of the load instruction).
-* Unsurprisingly, load-op instructions are subject to prediction and are generally treated as load instructions.
 * The aliasing misprediction cost was generally 32 or 33 cycles, considerably worse than say a branch misprediction which usually introduces only a 16-20 cycle front-end bubble.
+
 
 ---
 
 ### Footnotes
 
+<a id="f0.5"></a><sup>0.5</sup> When we refer to _address_ in "per-load-address" we mean the the address of the load instruction in the executable - _not_ the source address for the loaded value (which varies at runtime). 
+
 <a id="f1"></a><sup>1</sup> These results are fairly representative of repeated runs of this benchmark, although you can see the occasional outlier perhaps reflecting an interrupt or other external event. Some runs have a mix of 98 cycles and 99 cycles, rather than all 98 cycles - there are a lot of micro-architectural details that can make a 1-cycle difference!
+
+<a id="f1.5"></a><sup>1.5</sup> In my testing, L1I misses were the most prominent effect, but other things that might slow down the first iteration include: untrained branch predictors, L1D misses, and use of legacy decoders instead of uop cache.
 
 <a id="f2"></a><sup>2</sup> This reason this can be less than 100, despite stores executing at a maximum rate of 1 per cycle is itself somewhat interesting: the results are calculating by subtracting measurement overhead based on running the identical measurement code against an empty function. A function call has a minimum latency of about 4 cycles (i.e., back-to-back function calls take at least 4 cycles), but other work can happen in parallel with that cost. The upshot is that an empty function may take the same time as a function with 1-4 cycles of "real work", since the real work cost is hidden by the minimum function call latency. A function that does say 5 cycles of real work will show up as as taking `5 - 4 = 1` cycle of total work, since most of the cost is hidden by the function call latency. There are a couple solutions to this problem, but I'll leave that to another day.
 
