@@ -4,6 +4,8 @@ Although this only claims to be _definitely_ applicable to Skylake (client), it 
 
 This is a long one, so you if don't have time you can [skip to the summary](#summary).
 
+Thanks to Nate Kurz for proofreading and suggesting various welcome improvements.
+
 # The Basics
 
 I won't describe [memory disambiguation](https://en.wikipedia.org/wiki/Memory_disambiguation) in great detail, but here's a brief background on the topic.
@@ -32,7 +34,7 @@ Now we can work backwards to explain piece-by-piece what that abomination of a s
 
 ### Attempt 1
 
-Let's try to write some code that will trigger store-forwarding and hence possibly trigger a store-forwarding mis-speculation. That's easy: just read from a location that was recently written to:
+Let's try to write some code that will trigger store-forwarding and hence possibly trigger a store-forwarding misspeculation. That's easy: just read from a location that was recently written to:
 
 ```
 mov     DWORD [rsi], 0    # store 0 to location pointed to by rsi
@@ -145,15 +147,15 @@ stfwd-try2 @ 0x0x485400
 
 Similarly, runs with 3 and then 1 mispredictions in the first and second samples (followed as usual by all zeros) were also common.
 
-The overall behavior was fairly consistent though: you'd get a few mis-speculations limited usually to the first or second pass though the code, and then zero. In particular, you never see more than 4 mis-speculations in one iteration. The fact we get zero mis-speculations on most subsequent iterations makes sense: at this point the CPU has seen the loads multiple times, and knows they _do_ alias earlier stores<sup>[3](#user-content-f3)</sup> and so the loads won't be hoisted.
+The overall behavior was fairly consistent though: you'd get a few misspeculations limited usually to the first or second pass though the code, and then zero. In particular, you never see more than 4 misspeculations in one iteration. The fact we get zero misspeculations on most subsequent iterations makes sense: at this point the CPU has seen the loads multiple times, and knows they _do_ alias earlier stores<sup>[3](#user-content-f3)</sup> and so the loads won't be hoisted.
 
-The big question is: _Why only 4 (or sometimes 2 or 3) mis-speculations on the first iteration?_ Our trick of delaying the store address to force mis-speculations has pretty clearly worked (virtually every run shows mis-speculations), but I would expect _every_ load to mis-speculate here, since we are delaying every store. We are training the predictors to predict "does alias" for future samples, here all our 100 loads live at separate PCs and should have separate predictors<sup>[4](#user-content-f4)</sup>. 
+The big question is: _Why only 4 (or sometimes 2 or 3) misspeculations on the first iteration?_ Our trick of delaying the store address to force misspeculations has pretty clearly worked (virtually every run shows misspeculations), but I would expect _every_ load to misspeculate here, since we are delaying every store. We are training the predictors to predict "does alias" for future samples, here all our 100 loads live at separate PCs and should have separate predictors<sup>[4](#user-content-f4)</sup>. 
 
 Perhaps every misprediction causes a small window where no more mispredictions happen, so we only get a maximum of 1 misprediction every 25 loads or so? Let's test it by varying the number of load store pairs.
 
 So I tried this with 20 load store pairs instead of 100. The results were very similar to the prior case: many runs with 4 mispredictions followed by all-zeros, some with the `3, 2, 0, 0, ...` pattern. Some start out with zero for for the first sample, but have 3 or 4 mispredictions in a later sample. In general though we see about the same number of mispredictions as the case with 100 loads. Only when we drop the number of store-load pairs down very low, e.g., to 4 loads, do we see a reduction in mispredictions (typically 2). On the other handing, greatly increasing the number of store-load pairs to 1,000 shows again the same `4, 0, 0, ...` pattern (although more consistently: there are fewer `2, 3, ...` and `3, 1, ...` patterns in this case). You can try these variants yourself with `--test-name */stfwd-try2-*` on the command line.
 
-One could reasonably conclude that the mispredictions are thus not spread out among all the store-load pairs, but largely occur at the start, in the first few loads, and then stop occurring at all. It seems there is some global mechanism where mis-speculations earlier in the instruction stream can affect the behavior of later _different_ loads that have never been executed.  We also find that 4 continues to be a _magic number_: we never see samples with more than 4 mis-speculations. 
+One could reasonably conclude that the mispredictions are thus not spread out among all the store-load pairs, but largely occur at the start, in the first few loads, and then stop occurring at all. It seems there is some global mechanism where misspeculations earlier in the instruction stream can affect the behavior of later _different_ loads that have never been executed.  We also find that 4 continues to be a _magic number_: we never see samples with more than 4 misspeculations. 
 
 In fact, Intel describes exactly such a global mechanism in the '263 patent, which they call a _watchdog_. From the first claim:
 
@@ -456,6 +458,14 @@ Given this, we can safely say that the predictor size is 256 entries: since we p
 there is a phase change from a mixed-aliasing situation to a no-aliasing one.
 * The size of the per-address predictor is 256 entries and the "hash function" from address to entry is simply taking the bottom 8-bits of the address (the first byte of the load instruction).
 * The aliasing misprediction cost was generally 32 or 33 cycles, considerably worse than say a branch misprediction which usually introduces only a 16-20 cycle front-end bubble.
+
+# Future Work
+
+Interesting future work on this subject that I may undertake (or that someone else might undertake in which case I would be very interested in the result) includes:
+
+* Determining the exact per-address predictor behavior, e.g., at what ratio of aliasing to non-aliasing loads does the predictor transition to allowing hoisting. This is relatively straightforward now that we know the global predictor behavior: we can just try various runs of aliasing and non-aliasing loads at the same address and check when a transition occurs.
+* Determining the effect of 4K-aliasing. We know that a store followed by a load that shares the bottom 12 bits of address (i.e., whose address is the same modulo 4096) acts in some ways like an actually aliased load - but how this interacts with the predictor isn't clear (e.g., is the store forwarded and then later there is a machine clear when the error is detected?).
+* Trying to understand the purpose of state (1), which stops using the per-address predictors and lets all loads be hoisted. On the face of it, this seems mostly pointless, since at this point the per-address predictors should be doing a good job of allowing all loads to hoist anyways, and there are some downsides such as increased mispredictions. Perhaps this lets the CPU turn off or bypass the prediction circuitry entirely which may (a) save power or (b) improve load latency or (c) something else. One could try to test (a) by examining if state (1) is associated with a reduction in power draw via the REPL counters and (b) by trying to observe a decrease in some types of load latency.
 
 
 ---
