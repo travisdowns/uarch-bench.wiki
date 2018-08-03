@@ -11,3 +11,7 @@ It seems to happen only if the two loads issue in the same cycle: if the loads i
 Normally `adc` is 2 uops to `p0156` and 2 cycles of latency, but in the special case the immediate zero is used, it only takes 1 uop and 1 cycle of latency on Haswell machines. This is pretty a important optimization for `adc` since `adc reg, 0` is a common pattern used to accumulate the result of comparisons and other branchless techniques. Presumably the same optimization applies to `sbb reg, 0`. In Broadwell and beyond, `adc` is always a single uop with 1 cycle latency, regardless of the immediate or register source. 
 
 Discussion at the bottom of [this SO answer and the comments](https://stackoverflow.com/a/51649424). Test in uarch bench can be run with `--test-name=misc/adc*`.
+
+### Minimum store-forwarding latency is 3 on new(ish) chips, but the load has to arrive at exactly the right time to achieve this
+
+In particular, if the load address is ready to go as soon as the store address is, or at most 1 or 2 cycles later (you have to look at the dependency chains leading into each address to determine this), you'll get a variable store forwarding delay of 4 or 5 cycles (seems to be a 50% chance of each, giving an average of 4.5 cycles). If the load address is available exactly 3 cycles later, you'll get a 3 cycle store forwarding (i.e., the load won't be further delayed at all). This can lead to weird effects like adding extra work speeding up a loop, or call/ret sequence, because it delayed the load enough to get the "ideal" store-forwarding latency.
