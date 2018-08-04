@@ -18,7 +18,7 @@ In particular, if the load address is ready to go as soon as the store address i
 
 Initial discussion [here](https://stackoverflow.com/questions/45442458/loop-with-function-call-faster-than-an-empty-loop/45529487#comment83955473_45529487).
 
-## Stores to L1-miss but L2-hit cache lines are unexpectedly slow if interleaved with stores other lines
+### Stores to a cache line that is an L1-miss but L2-hit are unexpectedly slow if interleaved with stores to other lines
 
 When stores that miss in L1 but hit in L2 are interleaved with stores that hit in L1 (for example), the throughput is much lower than one might expect (considering L2 latencies, fill buffer counts, and store buffer prefetching), and also weirdly bi-modal. In particular, each L2 store (paired with an L1 store) might take 9 or 18 cycles. This effect can be eliminated by prefetching the lines into L1 before the store (or using a demand load to achieve the same effect), at which point you'll get the expected performance (similar to what you'd get for independent loads). A corollary of this is that it only happens with "blind stores": stores that write to a location without first reading it: if it is read first, the load determines the caching behavior and the problem goes away.
 
