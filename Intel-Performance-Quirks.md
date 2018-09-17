@@ -26,6 +26,37 @@ When stores that miss in L1 but hit in L2 are interleaved with stores that hit i
 
 Discussion at [RWT](https://www.realworldtech.com/forum/?threadid=173441&curpostid=173441) and [StackOverflow](https://stackoverflow.com/q/47851120).
 
+### The 4-cycle load-to-load latency applies only in the load-feeds-load case
+
+A load using an addressing mode like `[reg + offset]` may have a latency of 4 cycles, which is the often-quoted best-case latency for recent Intel L1 caches - but this only applies when the value of `reg` was the result of an earlier load, e.g, in a pure pointer chasing loop. If the value of `reg` was instead calculated from an ALU instruction, the past path is not applicable, so the load will take 5 cycles (in addition to whatever latency the ALU operation adds).
+
+For example, the following pointer-chase runs at 4 cycles per iteration in a loop:
+
+    mov rax, [rax + 128]
+
+While the following equivalent code, which adds only a single-cycle latency ALU operation to the dependency chain, runs in 6 cycles per iteration rather than the 5 you might expect:
+
+    mov rax, [rax]
+    add rax, 128
+
+### The 4-cycle best-case load latency fails and the load must be replayed when the base register points to a different page
+
+Consider again a pointer-chasing loop like the following:
+
+```
+top:
+mov  rax, [rax + 128]
+test rax, rax
+jnz  top
+```
+
+Since this meets the documented conditions for the 4-cycle best case latency (simple addressing mode, non-negaitve offset < 2048) we expect to see it take 4 cycles per iteration. Indeed, it _usually_ does: but in the case that the base pointer `[rax]` and the full address including offset `[rax + 128]` fall into _different 4k pages_ the load actually takes 9 or 10 cycles on recent Intel and dispatches twice (i.e., it is replayed after the different page condition is detected). 
+
+Apparently to achieve the 4-cycle latency the TLB lookup happens based on the base register even before the full address is calculated (which presumably happens in parallel), and this condition is checked and the load has to be replayed if the offset puts the load in a different page. On Haswell loads can "mispredict" continually in this manner, but on Skylake a load being mispredicted will force the next load to use the normal full 5-cycle path which won't mispredict, which leads to alternating 5 and 10 cycle loads when the full address is always on a different page, for an average latency of 7.5).
+
+Originally reported by user [harold on StackOverflow](https://stackoverflow.com/q/52351397/149138) and investigated in depth by [Peter Cordes](https://stackoverflow.com/a/52351848/149138). 
+
+
 # Unconfirmed
 
 I haven't confirmed quirks in this section myself, but they have been reported elsewhere.
