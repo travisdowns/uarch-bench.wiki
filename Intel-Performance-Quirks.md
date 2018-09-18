@@ -60,6 +60,23 @@ Apparently to achieve the 4-cycle latency the TLB lookup happens based on the ba
 
 Originally reported by user [harold on StackOverflow](https://stackoverflow.com/q/52351397) and investigated in depth by [Peter Cordes](https://stackoverflow.com/a/52351848). 
 
+### Lines in L3 are faster to access if their last access by another core was a write
+
+As reported in [Evaluating the Cost of Atomic Operations on
+Modern Architectures](https://spcl.inf.ethz.ch/Publications/.pdf/atomic-bench.pdf), the speed to access a line in the L3 depends on whether the last accesses were read-only by some other cores, or a write by another core. In the read case, the line may be silently evicted from the L1/L2 of the reading core, which doesn't update the "core valid" bits and hence on a new access the L1/L2 of the core(s) that earlier accessed the lines must be snooped and invalidated even if they don't contain the line. In the case of a modified line, it is written back and hence the core valid bits are updated (cleared) and so no invalidation of other core's private caches needs to occur. Quoting from the above paper, pages 6-7:
+
+> In the S/E
+> states executing an atomic on the data held by a
+> different core (on the same CPU) is not influenced by the data
+> location  (L1,  L2  or  L3) ...  The  data  is
+> evicted silently, with neither writebacks nor updating the core
+> valid  bit  in  L3.  Thus,  all  [subsequent]  accesses  snoop  L1/L2,  making
+> the latency identical ....
+> M cache  lines  are  written  back  when  evicted  updating  the
+> core  valid  bits.  Thus,  there  is  no  invalidation  when  reading
+> an M line  in  L3  that  is  not  present  in  any  local  cache.  This
+> explains why M lines have lower latency in L3 than E lines.
+
 
 # Unconfirmed
 
