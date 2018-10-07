@@ -1,4 +1,4 @@
-In Table 2-5 of the [optimization manual](https://www.intel.com/content/dam/www/public/us/en/documents/manuals/64-ia-32-architectures-optimization-manual.pdf), Intel quotes their L2 cache as having 64 bytes "Peak Bandwidth" and ~29 bytes "Sustained Bandwidth", for Skylake client:
+In Table 2-5 of the [optimization manual](https://software.intel.com/en-us/download/intel-64-and-ia-32-architectures-optimization-reference-manual), Intel quotes their L2 cache as having 64 bytes "Peak Bandwidth" and ~29 bytes "Sustained Bandwidth", for Skylake client:
 
 [[/images/intel-SKL-l2.png|Intel Optimization Manual Table 2-5]]
 
@@ -55,7 +55,18 @@ Now for the 128 KiB size which fits squarely in L2 we have exactly 2.00 cycles p
 
 Can we do better than one line every two cycles?
 
-Our theory is that the L1D is the bottleneck: it takes 1 cycle to receive a line from L2, and 1 cycle to do the 2 reads of the new data from L1<sup>2</sup>. For example, you can find a [similar explanation here](https://software.intel.com/en-us/forums/software-tuning-performance-optimization-platform-monitoring/topic/782234#comment-1924592). Under this theory, even if we access each line once (only a single read), we'll still take more than a cycle per line. Let's try that with `./uarch-bench.sh --test-name=memory/load-parallel/parallel-load-128`.
+Our theory is that the L1D is the bottleneck: it takes 1 cycle to receive a line from L2, and 1 cycle to do the 2 reads of the new data from L1<sup>2</sup>. For example, you can find a [similar explanation here](https://software.intel.com/en-us/forums/software-tuning-performance-optimization-platform-monitoring/topic/782234#comment-1924592). Under this theory, even if we access each line once (only a single read), we'll still take more than a cycle per line. Let's try that with `./uarch-bench.sh --test-name=memory/load-parallel/parallel-load-128`:
+
+```
+** Running group memory/load-parallel : Parallel loads from fixed-size regions **
+                               Benchmark    Cycles     Nanos
+                   128-KiB parallel load      1.00      0.39
+```
+
+This benchmark performs a series of randomized loads, one per cache line and reports the time per line. On Skylake client we get exactly 1.00 cycles per line. So in fact the L1D and L2 are capable of coordinating in such a way that the L1D is able to service a load request from the core, and accept the line from L2, all within a single cycle.
+
+
+
 
 
 
