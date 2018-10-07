@@ -63,7 +63,7 @@ Our theory is that the L1D is the bottleneck: it takes 1 cycle to receive a line
                    128-KiB parallel load      1.00      0.39
 ```
 
-This benchmark performs a series of randomized loads, one per cache line and reports the time per line. On Skylake client we get exactly 1.00 cycles per line. So in fact the L1D and L2 are capable of coordinating in such a way that the L1D is able to service a load request from the core, and accept the line from L2, all within a single cycle.
+This benchmark performs a series of randomized loads<sup>3</sup>, one per cache line and reports the time per line. On Skylake client we get exactly 1.00 cycles per line. So in fact the L1D and L2 are capable of coordinating in such a way that the L1D is able to service a load request from the core, and accept the line from L2, all within a single cycle.
 
 
 
@@ -75,3 +75,5 @@ This benchmark performs a series of randomized loads, one per cache line and rep
 <sup>1</sup> ... and possibly also serving a tag check for a read that will miss and need to allocate a miss handling buffer (fill buffer).
 
 <sup>2</sup> Of course the fill from L2 and the subsequent access of the data from L1 don't happen in back-to-back cycles: it takes a dozen or so cycles for the line to arrive from L2 so the associated reads will be satisfied man cycles after the initial request. In a loop with many reads however, you'll reach a steady state where you'll be receiving lines from some previous iteration and satisfying reads from some even earlier iteration, so we can kind of ignore the actual latencies for now: Intel CPUs have enough MLP to largely hide the L2 latency.
+
+<sup>3</sup> In this case, "parallel" means that the loads do no depend on one another, so can potentially overlap in execution. `memcpy` is an example of obviously parallel loads (and stores), while pointer-chasing would be the poster-child for serial loads. In this way, we measure load throughput and not load latency.
