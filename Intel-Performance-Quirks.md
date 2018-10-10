@@ -10,9 +10,17 @@ Benchmarks in uarch-bench can be run with `--test-name=studies/memory/l2-doublel
 
 ### adc with a zero immediate, i.e., adc reg, 0 is twice as fast as with any other immediate or register source on Haswell-ish machines
 
-Normally `adc` is 2 uops to `p0156` and 2 cycles of latency, but in the special case the immediate zero is used, it only takes 1 uop and 1 cycle of latency on Haswell machines. This is pretty a important optimization for `adc` since `adc reg, 0` is a common pattern used to accumulate the result of comparisons and other branchless techniques. Presumably the same optimization applies to `sbb reg, 0`. In Broadwell and beyond, `adc` is always a single uop with 1 cycle latency, regardless of the immediate or register source. 
+Normally `adc` is 2 uops to `p0156` and 2 cycles of latency, but in the special case the immediate zero is used, it only takes 1 uop and 1 cycle of latency on Haswell machines. This is pretty a important optimization for `adc` since `adc reg, 0` is a common pattern used to accumulate the result of comparisons and other branchless techniques. Presumably the same optimization applies to `sbb reg, 0`. In Broadwell and beyond, `adc` is usually a single uop with 1 cycle latency, regardless of the immediate or register source. 
 
 Discussion at the bottom of [this SO answer and the comments](https://stackoverflow.com/a/51649424). Test in uarch bench can be run with `--test-name=misc/adc*`.
+
+### Short form adc and sbb using the accumulator (rax, eax, ax, al) are two uops on Broadwell and Skylake
+
+In Broadwell and Skylake, _most_ uses of `adc` and `sbb` only take one uop, versus two on prior generations. However, the "short form" specially encoded versions, which use the `rax` register (and all the sub-registers like `eax`, `ax` and `al`), still take 2-uops.
+
+This is likely to occur in practice with any immediate that doesn't fit in a single byte.
+
+I first saw it mentioned by Andreas Abel in [this comment thread](https://stackoverflow.com/questions/51664369/which-intel-microarchitecture-introduced-the-adc-reg-0-single-uop-special-case/51673459#comment92374592_51673459).
 
 ### Minimum store-forwarding latency is 3 on new(ish) chips, but the load has to arrive at exactly the right time to achieve this
 
