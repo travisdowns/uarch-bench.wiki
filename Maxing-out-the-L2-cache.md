@@ -65,6 +65,22 @@ Our theory is that the L1D is the bottleneck: it takes 1 cycle to receive a line
 
 This benchmark performs a series of randomized loads<sup>3</sup>, one per cache line and reports the time per line. On Skylake client we get exactly 1.00 cycles per line. So in fact the L1D and L2 are capable of coordinating in such a way that the L1D is able to service a load request from the core, and accept the line from L2, all within a single cycle.
 
+In some sense, we are now achieving a bandwidth of 64 bytes from the L2, since we know that a full cache line is coming in every cycle. In a more real sense, we aren't, since we only make a single read of each line, which means at most 32 bytes if we do a full-width 256-bit AVX read. So we need a second read to really get to 64 bytes of _consumed_ bandwidth per line. What happens then?
+
+We can run this test with `./uarch-bench.sh --test-name=memory/bandwidth/bandwidth-normal-128`, which is even simpler than the earlier test as it is a linear read test, 32 bytes at a time. Results;
+
+```
+** Running group memory/bandwidth : Linear AVX2 loads **
+                               Benchmark    Cycles     Nanos
+                128-KiB linear bandwidth      2.00      0.78
+```
+
+So as soon as we add a second load of the cache line, everything slows down by half. In other words, the second read takes a cycle, even though it doesn't itself cause an additional L2 miss. In principle, we should be able to do these "additional" reads 2 per cycle, since they are in principle similar to L1 hits. Of course, we can imagine that the second reads per line aren't actually handled as efficiently as L1 hits when we scan through the region linearly, since both the first and second reads will miss (to the same line) and so will be less efficient that a true L1 hit (for example, the load will have to consult the L1, determine that it missed, and wait for the data to arrive from the L2, and then access the L1 again or read the value off the bypass network).
+
+So maybe we can make this work by _waiting_ to do the second read: do reads of the first half of each line, which we fully expect to take a full cycle and then come back "later" to read the second half, when it is sitting in L1 so we take the efficient L1 hit path, which we expect to take 0.5 cycles. In total then, we might expect to fully read one line in 1.5 cycles. Let's try it with some code like this:
+
+   
+
 
 
 
