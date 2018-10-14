@@ -1,6 +1,6 @@
 In Table 2-5 of the [optimization manual](https://software.intel.com/en-us/download/intel-64-and-ia-32-architectures-optimization-reference-manual), Intel quotes their L2 cache as having 64 bytes "Peak Bandwidth" and ~29 bytes "Sustained Bandwidth", for Skylake client:
 
-[[/images/intel-SKL-l2.png|Intel Optimization Manual Table 2-5]]
+[[/images/l2-maxout/intel-SKL-l2.png|Intel Optimization Manual Table 2-5]]
 
 Past version of this document only included the 64-byte bandwidth figure, but this led to some [complaints](https://software.intel.com/en-us/forums/software-tuning-performance-optimization-platform-monitoring/topic/532346) that this figure wasn't achievable. Indeed, just because 64 bytes can travel between the L1 and L2 every cycle, doesn't mean you can get 64 bytes _into registers_ every cycle so you can operate on them! In this scenario the limitation is actually the L1D cache: it can't handle simultaneously servicing two 32-byte read requests from the core, and accepting a 64-line from the L2 cache<sup>1</sup>.
 
@@ -77,7 +77,18 @@ We can run this test with `./uarch-bench.sh --test-name=memory/bandwidth/bandwid
 
 So as soon as we add a second load of the cache line, everything slows down by half. In other words, the second read takes a cycle, even though it doesn't itself cause an additional L2 miss. In principle, we should be able to do these "additional" reads 2 per cycle, since they are in principle similar to L1 hits. Of course, we can imagine that the second reads per line aren't actually handled as efficiently as L1 hits when we scan through the region linearly, since both the first and second reads will miss (to the same line) and so will be less efficient that a true L1 hit (for example, the load will have to consult the L1, determine that it missed, and wait for the data to arrive from the L2, and then access the L1 again or read the value off the bypass network).
 
-So maybe we can make this work by _waiting_ to do the second read: do reads of the first half of each line, which we fully expect to take a full cycle and then come back "later" to read the second half, when it is sitting in L1 so we take the efficient L1 hit path, which we expect to take 0.5 cycles. In total then, we might expect to fully read one line in 1.5 cycles. Let's try it with some code like this:
+So maybe we can make this work by _waiting_ to do the second read: do reads of the first half of each line, which we fully expect to take a full cycle and then come back "later" to read the second half, when it is sitting in L1 so we take the efficient L1 hit path, which we expect to take 0.5 cycles. In total then, we might expect to fully read one line in 1.5 cycles. Let's try it with a loop that does two reads in the main loop: from the first half of a cache line, and from the second half, but where the second half read "trails behind" by a certain number of cache lines with respect to the first. Like so:
+
+```
+vpaddb ymm0, ymm0, [rcx + offset + UNROLLB * 64]
+vpaddb ymm1, ymm1, [rcx + offset + 32]
+```
+
+Here, `UNROLLB` controls how far ahead (in cache lines) the initial read is compared to the second read. We also need a "lead in" and "lead out" part outside the main loop which does the initial `UNROLLB` first half reads before the loop, and the same number of second half reads outside so that we still read every line - but the impact of this portion is small.
+
+We don't actually know how many lines ahead we need to run to see any impact (if indeed there is any impact), so let's just test a bunch.
+
+
 
    
 
