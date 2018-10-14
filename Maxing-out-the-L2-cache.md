@@ -89,7 +89,7 @@ Here, `UNROLLB` controls how far ahead (in cache lines) the initial read is comp
 We don't actually know how many lines ahead we need to run to see any impact (if indeed there is any impact), so let's just test a bunch.
 
 
-
+[[/images/l2-maxout/1-wide.svg|Intel Optimization Manual Table 2-5]]
    
 
 
