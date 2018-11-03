@@ -10,7 +10,7 @@ Thanks to Nate Kurz for proofreading and suggesting various welcome improvements
 
 I won't describe [memory disambiguation](https://en.wikipedia.org/wiki/Memory_disambiguation) in great detail, but here's a brief background on the topic.
 
-First, the naming: this general topic may also be known as _store forward prediction_, or _memory aliasing prediction_ or _memory dependence speculation_, or various other terms. The basic idea is that in an out-of-order architecture, a load that follows the earlier store to the same (or overlapping) address needs to be satisfied (perhaps partially) from the most recent such store, and not from stale data from the L1 cache or some store before that. Such loads are said to _alias_ the earlier store, and in high-performance implementations the store is typically _forwarded_ to the load directly from the store buffer.
+First, the naming: this general topic may also be known as _store forward prediction_, or _memory aliasing prediction_ or _memory dependence speculation_, or various other terms. The basic idea is that in an out-of-order architecture, a load that follows an earlier store to the same (or overlapping) address needs to be satisfied<sup>[0](#user-content-f0)</sup> from the most recent such store, and not from stale data in the L1 cache. Such loads are said to _alias_ the earlier store, and in high-performance implementations the store is typically _forwarded_ to the load directly from the store buffer.
 
 In a simple implementation with a store buffer that buffers stores before they are committed to the L1 cache, this means that loads cannot execute before _all prior store addresses are known_, since it isn't possible to determine if any prior in-progress store aliases the load. In high performance implementations, this is a significant limitation for some code since _hoisting_ loads above address-unknown stores may provide a large speedup. _Hoisting_ here refers to allowing the load to execute (to receive its value) before some earlier stores, especially earlier stores whose addresses are unknown.
 
@@ -471,6 +471,8 @@ Interesting future work on this subject that I may undertake (or that someone el
 ---
 
 ### Footnotes
+
+<a id="f0"></a><sup>0</sup> Or perhaps _partially satisfied_ from the earlier store, in the case of a load that overlaps partly, but not completely, the earlier store.
 
 <a id="f0.5"></a><sup>0.5</sup> When we refer to _address_ in "per-load-address" we mean the the address of the load instruction in the executable - _not_ the source address for the loaded value (which varies at runtime). 
 
