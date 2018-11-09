@@ -2,7 +2,7 @@ In Table 2-5 of the [optimization manual](https://software.intel.com/en-us/downl
 
 [[/images/l2-maxout/intel-SKL-l2.png|Intel Optimization Manual Table 2-5]]
 
-Past version of this document only included the 64-byte bandwidth figure, but this led to some [complaints](https://software.intel.com/en-us/forums/software-tuning-performance-optimization-platform-monitoring/topic/532346) that this figure wasn't achievable. Indeed, just because 64 bytes can travel between the L1 and L2 every cycle, doesn't mean you can get 64 bytes _into registers_ every cycle so you can operate on them! In this scenario the limitation is actually the L1D cache: it can't handle simultaneously servicing two 32-byte read requests from the core, and accepting a 64-line from the L2 cache<sup>1</sup>.
+Earlier versions of this document only included the 64-byte bandwidth figure, but this led to some [complaints](https://software.intel.com/en-us/forums/software-tuning-performance-optimization-platform-monitoring/topic/532346) that this figure wasn't achievable. Indeed, just because 64 bytes can travel between the L1 and L2 every cycle, doesn't mean you can get 64 bytes _into registers_ every cycle so you can operate on them! In this scenario the limitation is actually the L1D cache: it can't handle simultaneously servicing two 32-byte read requests from the core, and accepting a 64-line from the L2 cache<sup>1</sup>.
 
 So the ~29 byte figure probably represents 1 cycle to accept a 64-byte line from the L2, and then 1 cycle to do the two 32-byte reads. That would lead to 32 bytes per cycle bandwidth and then you lose 3(ish) cycles get ~29 probably due to interference from the L2 streaming prefetcher.
 
@@ -86,14 +86,28 @@ vpaddb ymm1, ymm1, [rcx + offset + 32]
 
 Here, `UNROLLB` controls how far ahead (in cache lines) the initial read is compared to the second read. We also need a "lead in" and "lead out" part outside the main loop which does the initial `UNROLLB` first half reads before the loop, and the same number of second half reads outside so that we still read every line - but the impact of this portion is small.
 
-We don't actually know how many lines ahead we need to run to see any impact (if indeed there is any impact), so let's just test a bunch.
+We don't actually know how many lines ahead we need to run to see any impact (if indeed there is any impact), so let's just test a bunch. The following shows the per-cache line performance of the above code, for various offsets (the x axis) between the first and second loads.
 
-
-[[/images/l2-maxout/1-wide-only.svg|Intel Optimization Manual Table 2-5]]
+[[/images/l2-maxout/1-wide-only.svg|One-wide results]]
    
+It's an abject failure: regardless of offset the performance is the same: flat at just a fraction above 2 cycles.
 
+The code we just tried interleaves the leading and trailing loads one-by-one. Since we expect the leading loads to miss and the trailing loads to miss, it seems plausible that this pattern would result in one cycle servicing the L1 miss (leading load), and then in the next cycle we can service two L1 hits, but there is only one in source order because we interleave one-by-one, so we service only that single L1 hit that cycle. Rinse and repeat. For max performance want to service _two_ L1 hits in any cycle where we service any, so let's try unrolling the loop by two, so we can interleave two-by-two the leading and trailing loads, like so:
 
+```
+vpaddb ymm0, ymm0, [rcx + offset + UNROLLB * 64]
+vpaddb ymm0, ymm0, [rcx + offset + UNROLLB * 64 + 64]
+vpaddb ymm1, ymm1, [rcx + offset + 32]
+vpaddb ymm1, ymm1, [rcx + offset + 96]
+```
 
+If all goes well, we hope that the two trailing loads can "pair up" and both hit in L1 in the same cycle. Each of the two leading loads will still take a cycle each, as they miss in L2. So at best we hope to read two lines in three cycles. Here's the result:
+
+[[/images/l2-maxout/2-wide.svg|Two-wide results]]
+
+Very nice! Once we advance the leading reads by about 7 lines ahead of the trailing reads, we drop down to about 1.52 cycles, or very close to the limit of 1.5 cycles. That's about 42 bytes per cycle _sustained_ much better than  the ~29 bytes per cycle Intel publishes as the limit on Skylake. Note that we aren't just reading the memory and then dropping it on the floor: we are accumulating the sum into `ymm` registers. This indicates that you can probably achieve this throughput in real-world kernels that are blocked in L2.
+
+I thought this was pretty cool since it would presumably apply to earlier architectures as well, since I hadn't seen any big documented improvement in the L2 to core path in Skylake. So I tried it on Haswell. Nope. Even with only a single read per cache line (not even trying to read the rest of the line) Broadwell and Haswell are capped at 2 cycles per line. So the max bandwidth between L2 and the core seems to be 32 bytes/cycle on these architectures and something really did change in Skylake (perhaps in preparation for AVX-512 in Skylake-SP). Unfortunately this limits the use of this trick to Skylake and subsequent Skylake-derived architectures (Kaby Lake, Coffee Lake, Cascade Lake, etc, etc).
 
 
 
