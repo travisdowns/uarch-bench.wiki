@@ -111,11 +111,29 @@ I thought this was pretty cool since it would presumably apply to earlier archit
 
 ## Prefetching
 
-Everything above has been with all 4 core prefetchers off. In the real world, we are probably running with them on all of the time. How does that change the results? Let's take a look at the final chart, which includes the result shown above with prefetching on, as well as the same algorithm with prefetching on (2-wide-pfon), as well as the default "linear" algorithm with prefetching on (linear-pfon) and off (linear). The A and B variants are just two runs with the same parameters, to give you an idea of what's noise and what is a reproducible feature.
+Everything above has been with all four prefetchers turned off. In the real world, we are probably running with them on, almost all of the time. How does that change the results?
+
+Let's take a look at the final chart, which includes the result shown above with prefetching on, as well as the same algorithm with prefetching on (2-wide-pfon), as well as the default "linear" algorithm with prefetching on (linear-pfon) and off (linear). The A and B variants are just two runs with the same parameters, to give you an idea of what's noise and what is a reproducible feature<sup>4</sup>.
 
 [[/images/l2-maxout/2-wide-pfon.svg|More Results]]
 
-The first thing we notice is that all the runs with prefetching are generally much noisier. For our new optimized algorithm, prefetching also somewhat reduces performance: for moderate unroll factors the time per line bounces around between 1.6 and 1.7
+The first thing we notice is that all the runs with prefetching are generally much noisier. For our new optimized algorithm, prefetching also somewhat reduces performance: for moderate unroll factors the time per line bounces around between 1.6 and 1.7, versus the 1.5 we were getting with prefetching off. So the technique still helps, but you throw away perhaps a third of the benefit.
+
+The basic problem is that even though almost no _actual_ prefetching occurs (since the test data is entirely resident in L2), the L2 prefetcher is still being triggered by the access pattern and hence still accesses the L2 to check if the lines identified as prefetch canidates are present. They always are, so the prefetch stop there, but the mere access to the L2 competes with the frequent access to the L2 by the core, occasionally delaying things by one cycle.
+
+This same effect presumably occurs in the linear access case as well, but in this case everything is already proceeding at a slower rate, so there are more gaps in L2 and L1 accesses to absorb the interference by the L2 prefetchers.
+
+Turning the four prefetchers on one-at-a-time reveals that the only prefetcher that interferes with the access pattern is the L2 streamer. Unfortunately, this is the most important prefetcher and what people are usually talking about when they say "the prefetcher": it is the only one that runs far ahead of the request stream making requests all the way to main memory if needed. So turning it off isn't generally a good idea, unless somehow your workload _really, really_ wants optimized L2 access.
+
+## Future Investigation
+
+Some areas that would make for interesting future investigation include:
+
+ - Checking if there is some way to "locally" defeat the L2 prefetcher so that it doesn't interfere compete with demand access for the L2 cache. For example, some type of access pattern that doesn't trigger the prefetcher.
+ - Determining if there are benefits to the leading/trailing pattern for smaller L2-resident regions. This test used a 128-KiB region, or half the size of L2, so the edge effects were not very larger. Evidently, the leading/trailing pattern works also for shorter regions, but how short? Is it viable for a copy of a few hundred bytes? A few thousand?
+ - Determine the impact of the leading/trailing pattern when the data is L1-resident, L3-resident or only in main memory. Here we've show that this pattern is very effective for for L2-resident data, but the effects that make it work are absent (for example) for data in L1 data. Only a few types of HPC applications that specifically block in the L2 usually have the priviledge of _knowing_ their data is L2 resident, so for everyone else we'd like to check that using this pattern doesn't slow things down (much) if used on data living elsewhere.
+
+Questions or comments can be directed [travis.downs@gmail.com](mailto:travis.downs@gmail.com).
 
 ---
 
@@ -124,3 +142,5 @@ The first thing we notice is that all the runs with prefetching are generally mu
 <sup>2</sup> Of course the fill from L2 and the subsequent access of the data from L1 don't happen in back-to-back cycles: it takes a dozen or so cycles for the line to arrive from L2 so the associated reads will be satisfied man cycles after the initial request. In a loop with many reads however, you'll reach a steady state where you'll be receiving lines from some previous iteration and satisfying reads from some even earlier iteration, so we can kind of ignore the actual latencies for now: Intel CPUs have enough MLP to largely hide the L2 latency.
 
 <sup>3</sup> In this case, "parallel" means that the loads do no depend on one another, so can potentially overlap in execution. `memcpy` is an example of obviously parallel loads (and stores), while pointer-chasing would be the poster-child for serial loads. In this way, we measure load throughput and not load latency.
+
+<sup>4</sup> Note, for example, that the linearA and linearB results are almost exactly overlapping (you can't see linearB unless you zoom in an look for brown pixes because linearA is almost completely on top of it). So that particular curvy pattern is in some sense "real" and is probably some execution artifact based on the unrolling.
