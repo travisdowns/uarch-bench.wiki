@@ -1,3 +1,5 @@
+If your core computational loop primarily depends on the data resident in the L2 cache, you might be curious how fast this layer can actually deliver the bytes you need. Choosing the L2 as the target for _cache blocking_ is common in HPC codes since the L1 is often too small, and the L3 is slow and shared between all cores on a chip.
+
 In Table 2-5 of the [optimization manual](https://software.intel.com/en-us/download/intel-64-and-ia-32-architectures-optimization-reference-manual), Intel quotes their L2 cache as having 64 bytes "Peak Bandwidth" and ~29 bytes "Sustained Bandwidth", for Skylake client:
 
 [[/images/l2-maxout/intel-SKL-l2.png|Intel Optimization Manual Table 2-5]]
