@@ -6,7 +6,9 @@ Earlier versions of this document only included the 64-byte bandwidth figure, bu
 
 So the ~29 byte figure probably represents 1 cycle to accept a 64-byte line from the L2, and then 1 cycle to do the two 32-byte reads. That would lead to 32 bytes per cycle bandwidth and then you lose 3(ish) cycles get ~29 probably due to interference from the L2 streaming prefetcher.
 
-We can test this with `./uarch-bench.sh --test-name=memory/bandwidth/*normal*` which just iterates linearly over the data, reading 32 bytes at a time (and adding together all the byte values using `vpaddb`):
+Can we do better? In fact we can - on Skylake client we will derive a specific read pattern that will get to about 42 bytes/cycle sustained over moderate to large regions, which is a 45% improvement on Intel's 29 bytes/cycle claim.
+
+Let's try to verify the numbers from the Intel guide with a quick test. We can test a straightforward linear read with `./uarch-bench.sh --test-name=memory/bandwidth/*normal*` which just iterates linearly over the data, reading 32 bytes at a time (and adding together all the byte values using `vpaddb`):
 
 ```
 vpaddb ymm0,ymm0,YMMWORD PTR [rcx]       ; cache line 0
@@ -135,7 +137,7 @@ Some areas that would make for interesting future investigation include:
 
 This post was inspired from the discussion on [a thread on the real world technologies (RWT)](https://www.realworldtech.com/forum/?threadid=178902) forum, where I had found a weird effect: if two loads that hit in L2 issue in the same cycle, the second load will have a larger than unexpected latency of 17-19 cycles (similar to combined latencies of an L2 hit and an L1 hit). This gave me that idea that there might be special path for providing the data from an L2 both to the L1 cache and to dependent operation in the core in the same cycle, so that the core doesn't need to access L1. This path only supports a single load, so the loads issued in the same cycle conflict and the second one has to retry, incurring an penalty similar to an L1-hit. Taking advantage of this directly L2-to-core path means that a paired series of L2-hit,L2-hit,L1-hit,L1-hit might take most advantage of this behavior and the 2-loads-per-cycle capacity of the L1 cache, and this turned out to be correct.
 
-Questions or comments can be directed [travis.downs@gmail.com](mailto:travis.downs@gmail.com).
+Questions or comments can be directed [travis.downs@gmail.com](mailto:travis.downs@gmail.com). I would like to thank Nathan Kurz, who provided valuable feedback on this article.
 
 ---
 
