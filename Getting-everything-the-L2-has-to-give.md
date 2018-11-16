@@ -119,7 +119,7 @@ Everything above has been with all four prefetchers turned off. In the real worl
 
 Let's take a look at the final chart, which includes the result shown above with prefetching on, as well as the same algorithm with prefetching on (2-wide-pfon), as well as the default "linear" algorithm with prefetching on (linear-pfon) and off (linear). The A and B variants are just two runs with the same parameters, to give you an idea of what's noise and what is a reproducible feature<sup>4</sup>.
 
-[[/images/l2-maxout/2-wide-pfon.svg| width = 800px ]]
+[[/images/l2-maxout/2-wide-pfon.svg | width=800px alt=Prefetching Comparison ]]
 
 The first thing we notice is that all the runs with prefetching are generally much noisier. For our new optimized algorithm, prefetching also somewhat reduces performance: for moderate unroll factors the time per line bounces around between 1.6 and 1.7, versus the 1.5 we were getting with prefetching off. So the technique still helps, but you throw away perhaps a third of the benefit.
 
