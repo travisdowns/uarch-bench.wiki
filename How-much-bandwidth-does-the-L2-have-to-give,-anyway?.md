@@ -4,7 +4,7 @@ In Table 2-5 of the [optimization manual](https://software.intel.com/en-us/downl
 
 [[/images/l2-maxout/intel-SKL-l2.png|Intel Optimization Manual Table 2-5]]
 
-Earlier versions of this document only included the 64-byte bandwidth figure, but this led to some [complaints](https://software.intel.com/en-us/forums/software-tuning-performance-optimization-platform-monitoring/topic/532346) that this figure wasn't achievable. Indeed, just because 64 bytes can travel between the L1 and L2 every cycle, doesn't mean you can get 64 bytes _into registers_ every cycle so you can operate on them! In this scenario the limitation is actually the L1D cache: it can't handle simultaneously servicing two 32-byte read requests from the core, and accepting a 64-line from the L2 cache<sup>1</sup>.
+Earlier versions of this document only included the 64-byte bandwidth figure, but this led to some [complaints](https://software.intel.com/en-us/forums/software-tuning-performance-optimization-platform-monitoring/topic/532346) that this figure wasn't achievable. Indeed, just because 64 bytes can travel between the L1 and L2 every cycle, doesn't mean you can get 64 bytes _into registers_ every cycle so you can operate on them! In this scenario the limitation is actually the L1D cache: it can't handle simultaneously servicing two 32-byte read requests from the core, and accepting a 64-line from the L2 cache<sup>[1](#user-content-f1)</sup>.
 
 So the ~29 byte figure probably represents 1 cycle to accept a 64-byte line from the L2, and then 1 cycle to do the two 32-byte reads. That would lead to 32 bytes per cycle bandwidth and then you lose 3(ish) cycles get ~29 probably due to interference from the L2 streaming prefetcher.
 
@@ -59,7 +59,7 @@ Now for the 128 KiB size which fits squarely in L2 we have exactly 2.00 cycles p
 
 Can we do better than one line every two cycles?
 
-Our theory is that the L1D is the bottleneck: it takes 1 cycle to receive a line from L2, and 1 cycle to do the 2 reads of the new data from L1<sup>2</sup>. For example, you can find a [similar explanation here](https://software.intel.com/en-us/forums/software-tuning-performance-optimization-platform-monitoring/topic/782234#comment-1924592). Under this theory, even if we access each line once (only a single read), we'll still take more than a cycle per line. Let's try that with `./uarch-bench.sh --test-name=memory/load-parallel/parallel-load-128`:
+Our theory is that the L1D is the bottleneck: it takes 1 cycle to receive a line from L2, and 1 cycle to do the 2 reads of the new data from L1<sup>[2](#user-content-f2)</sup>. For example, you can find a [similar explanation here](https://software.intel.com/en-us/forums/software-tuning-performance-optimization-platform-monitoring/topic/782234#comment-1924592). Under this theory, even if we access each line once (only a single read), we'll still take more than a cycle per line. Let's try that with `./uarch-bench.sh --test-name=memory/load-parallel/parallel-load-128`:
 
 ```
 ** Running group memory/load-parallel : Parallel loads from fixed-size regions **
@@ -67,7 +67,7 @@ Our theory is that the L1D is the bottleneck: it takes 1 cycle to receive a line
                    128-KiB parallel load      1.00      0.39
 ```
 
-This benchmark performs a series of randomized loads<sup>3</sup>, one per cache line and reports the time per line. On Skylake client we get exactly 1.00 cycles per line. So in fact the L1D and L2 are capable of coordinating in such a way that the L1D is able to service a load request from the core, and accept the line from L2, all within a single cycle.
+This benchmark performs a series of randomized loads<sup>[3](#user-content-f3)</sup>, one per cache line and reports the time per line. On Skylake client we get exactly 1.00 cycles per line. So in fact the L1D and L2 are capable of coordinating in such a way that the L1D is able to service a load request from the core, and accept the line from L2, all within a single cycle.
 
 In some sense, we are now achieving a bandwidth of 64 bytes from the L2, since we know that a full cache line is coming in every cycle. In a more real sense, we aren't, since we only make a single read of each line, which means at most 32 bytes if we do a full-width 256-bit AVX read. So we need a second read to really get to 64 bytes of _consumed_ bandwidth per line. What happens then?
 
@@ -117,7 +117,7 @@ I thought this was pretty cool since it would presumably apply to earlier archit
 
 Everything above has been with all four prefetchers turned off. In the real world, we are probably running with them on, almost all of the time. How does that change the results?
 
-Let's take a look at the final chart, which includes the result shown above with prefetching on, as well as the same algorithm with prefetching on (2-wide-pfon), as well as the default "linear" algorithm with prefetching on (linear-pfon) and off (linear). The A and B variants are just two runs with the same parameters, to give you an idea of what's noise and what is a reproducible feature<sup>4</sup>.
+Let's take a look at the final chart, which includes the result shown above with prefetching on, as well as the same algorithm with prefetching on (2-wide-pfon), as well as the default "linear" algorithm with prefetching on (linear-pfon) and off (linear). The A and B variants are just two runs with the same parameters, to give you an idea of what's noise and what is a reproducible feature<sup>[4](#user-content-f4)</sup>.
 
 [[/images/l2-maxout/2-wide-pfon.svg | width=800px | alt=Prefetching Comparison ]]
 
@@ -143,10 +143,15 @@ Questions or comments can be directed [travis.downs@gmail.com](mailto:travis.dow
 
 ---
 
-<sup>1</sup> ... and possibly also serving a tag check for a read that will miss and need to allocate a miss handling buffer (fill buffer).
+<a id="f1"></a><sup>1</sup> ... and possibly also serving a tag check for a read that will miss and need to allocate a miss handling buffer (fill buffer).
 
-<sup>2</sup> Of course the fill from L2 and the subsequent access of the data from L1 don't happen in back-to-back cycles: it takes a dozen or so cycles for the line to arrive from L2 so the associated reads will be satisfied many cycles after the initial request. In a loop with many reads however, you'll reach a steady state where you'll be receiving lines from some previous iteration and satisfying reads from some even earlier iteration, so we can kind of ignore the actual latencies for now: Intel CPUs have enough MLP to largely hide the L2 latency.
+<a id="f2"></a><sup>2</sup> Of course the fill from L2 and the subsequent access of the data from L1 don't happen in back-to-back cycles: it takes a dozen or so cycles for the line to arrive from L2 so the associated reads will be satisfied many cycles after the initial request. In a loop with many reads however, you'll reach a steady state where you'll be receiving lines from some previous iteration and satisfying reads from some even earlier iteration, so we can kind of ignore the actual latencies for now: Intel CPUs have enough MLP to largely hide the L2 latency.
 
-<sup>3</sup> In this case, "parallel" means that the loads do no depend on one another, so can potentially overlap in execution. `memcpy` is an example of obviously parallel loads (and stores), while pointer-chasing would be the poster-child for serial loads. In this way, we measure load throughput and not load latency.
+<a id="f3"></a><sup>3</sup> In this case, "parallel" means that the loads do no depend on one another, so can potentially overlap in execution. `memcpy` is an example of obviously parallel loads (and stores), while pointer-chasing would be the poster-child for serial loads. In this way, we measure load throughput and not load latency.
 
-<sup>4</sup> Note, for example, that the linearA and linearB results are almost exactly overlapping (you can't see linearB unless you zoom in and look for brown pixels because linearA is almost completely on top of it). So that particular curvy pattern is in some sense "real" and is probably some execution artifact based on the unrolling.
+<a id="f4"></a><sup>4</sup> Note, for example, that the linearA and linearB results are almost exactly overlapping (you can't see linearB unless you zoom in and look for brown pixels because linearA is almost completely on top of it). So that particular curvy pattern is in some sense "real" and is probably some execution artifact based on the unrolling.
+
+
+<br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br>
+
+<sub>_this space left intentionally blank (so that the footnote anchors work)_</sub>
