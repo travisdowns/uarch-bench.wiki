@@ -6,7 +6,7 @@ In Table 2-5 of the [optimization manual](https://software.intel.com/en-us/downl
 
 Earlier versions of this document only included the 64-byte bandwidth figure, but this led to some [complaints](https://software.intel.com/en-us/forums/software-tuning-performance-optimization-platform-monitoring/topic/532346) that this figure wasn't achievable. Indeed, just because 64 bytes can travel between the L1 and L2 every cycle, doesn't mean you can get 64 bytes _into registers_ every cycle so you can operate on them! In this scenario the limitation is actually the L1D cache: it can't handle simultaneously servicing two 32-byte read requests from the core, and accepting a 64-line from the L2 cache<sup>[1](#user-content-f1)</sup>.
 
-So the ~29 byte figure probably represents 1 cycle to accept a 64-byte line from the L2, and then 1 cycle to do the two 32-byte reads. That would lead to 32 bytes per cycle bandwidth and then you lose 3(ish) cycles get ~29 probably due to interference from the L2 streaming prefetcher.
+So the ~29 byte figure probably represents 1 cycle to accept a 64-byte line from the L2, and then 1 cycle to do the two 32-byte reads. That would lead to an ideal bandwidth of 32 bytes/cycle and you end up with slightly less (29) probably due to interference from the L2 streaming prefetcher.
 
 Can we do better? In fact we can - on Skylake client we will derive a specific read pattern that will get to about 42 bytes/cycle sustained over moderate to large regions, which is a 45% improvement on Intel's 29 bytes/cycle claim.
 
