@@ -1,6 +1,12 @@
 Miscellaneous links that I'll probably want to read again in the future.
 
-## Superqueue L3 memory
+# Memory
+
+## DRAM
+
+[Detailed DDR4 stuff](https://www.systemverilog.io/ddr4-basics)
+
+## L3/Superqueue
 
 Descripiton of how to map offcore traffic counters to specific locations on the die, and a bit about the types of busses that are involved:
 
