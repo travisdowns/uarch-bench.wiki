@@ -6,11 +6,15 @@ Miscellaneous links that I'll probably want to read again in the future.
 
 [Detailed DDR4 stuff](https://www.systemverilog.io/ddr4-basics)
 
+[DRAMA: Exploiting DRAM Addressing for Cross-CPU Attacks](https://www.usenix.org/system/files/conference/usenixsecurity16/sec16_paper_pessl.pdf) Description of physical -> DRAM mapping RE techniques, and results for many systems including Skylake DDR4. Uses a timing approach to find pairs of addresses that have a bank/row conflict.
+
 [Ulrich Drepper's What Every Programmer Should Know About Memory](https://people.freebsd.org/~lstewart/articles/cpumemory.pdf)
 
 [Sandy Bridge physical address to DRAM mapping](http://lackingrhoticity.blogspot.com/2015/05/how-physical-addresses-map-to-rows-and-banks.html) well described. Note that Ivy Bridge is apparently more complex in the channel mapping.
 
-[Method for reverse engineering the physical-DRAM mapping](http://asg.ict.ac.cn/baoyg/downloads/PACT12-BPM.pdf)
+[Method for reverse engineering the physical-DRAM mapping](http://asg.ict.ac.cn/baoyg/downloads/PACT12-BPM.pdf) describes how to determine the DRAM bank mappings by searching for bank collisions via timing.
+
+[Physical Address Decoding in Intel Xeon v3/v4 CPUs: A Supplemental Datasheet](https://os.itec.kit.edu/downloads/publ_2017_hillenbrand_xeon_decoding.pdf) describes the physical to DRAM mapping down to rank granularity (socket, channel, rank, but not finder). They use a combination of a linear DRAM mapping and the normal interleaved mapping for the same region of DRAM, and then write a token using one mapping and search for it with the other, allowing exact determination of the interleaving function w/o any dependence on timing.
 
 ## L3/Superqueue
 
