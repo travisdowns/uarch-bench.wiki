@@ -6,7 +6,9 @@ Miscellaneous links that I'll probably want to read again in the future.
 
 [Detailed DDR4 stuff](https://www.systemverilog.io/ddr4-basics)
 
-[Ulrich Drepper's What Every Programmer Should Know About Memory](https://people.freebsd.org/~lstewart/articles/cpumemory.pdf) 
+[Ulrich Drepper's What Every Programmer Should Know About Memory](https://people.freebsd.org/~lstewart/articles/cpumemory.pdf)
+
+[Sandy Bridge physical address to DRAM mapping](http://lackingrhoticity.blogspot.com/2015/05/how-physical-addresses-map-to-rows-and-banks.html) well described. Note that Ivy Bridge is apparently more complex in the channel mapping.
 
 ## L3/Superqueue
 
