@@ -6,6 +6,8 @@ Miscellaneous links that I'll probably want to read again in the future.
 
 [Detailed DDR4 stuff](https://www.systemverilog.io/ddr4-basics)
 
+[Ulrich Drepper's What Every Programmer Should Know About Memory](https://people.freebsd.org/~lstewart/articles/cpumemory.pdf) 
+
 ## L3/Superqueue
 
 Descripiton of how to map offcore traffic counters to specific locations on the die, and a bit about the types of busses that are involved:
