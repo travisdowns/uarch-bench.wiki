@@ -113,6 +113,8 @@ notzero:
 
 Perhaps more interesting that this fairly obscure optimization possibility is the implication for the micro-architecture. It implies that the decision on whether an address generation is simple or complex is decided at least as late as the rename stage, since that is where this zeroed register information is available (dynamically). It means that simple-vs-complex is not decided earlier, near the decode stage, based on the static form of the address - as one might have expected (as I did).
 
+Reported and discussed [on RWT](https://www.realworldtech.com/forum/?threadid=179004).
+
 # Unconfirmed
 
 I haven't confirmed quirks in this section myself, but they have been reported elsewhere.
