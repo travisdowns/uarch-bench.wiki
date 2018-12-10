@@ -34,7 +34,7 @@ When stores that miss in L1 but hit in L2 are interleaved with stores that hit i
 
 Discussion at [RWT](https://www.realworldtech.com/forum/?threadid=173441&curpostid=173441) and [StackOverflow](https://stackoverflow.com/q/47851120).
 
-### The 4-cycle load-to-load latency applies only in the load-feeds-load case
+### The 4-cycle load-to-load latency applies only in the load-feeds-load case <a id="lfl">
 
 A load using an addressing mode like `[reg + offset]` [may have a latency of 4 cycles](https://stackoverflow.com/a/51664696), which is the often-quoted best-case latency for recent Intel L1 caches - but this only applies when the value of `reg` was the result of an earlier load, e.g, in a pure pointer chasing loop. If the value of `reg` was instead calculated from an ALU instruction, the past path is not applicable, so the load will take 5 cycles (in addition to whatever latency the ALU operation adds).
 
@@ -85,6 +85,33 @@ Modern Architectures](https://spcl.inf.ethz.ch/Publications/.pdf/atomic-bench.pd
 > an M line  in  L3  that  is  not  present  in  any  local  cache.  This
 > explains why M lines have lower latency in L3 than E lines.
 
+### An address that would otherwise be *complex* may be treated as simple if the index register is zeroed via idiom
+
+General purpose register loads have a best-case latency of either 4 cycles or 5 cycles depending [mostly](#user-content-lfl) on whether the are _simple_ or _complex_. In general, a simple address has the form `[reg + offset]` where `offset < 2048`, and complex address is anything with a too-large offset, or which involves an index register, like `[reg1 + reg2 * 4]`. However, in the special case that the index register is zero and has been zeroed, _via a zeroing idiom_, the address is treated as simple and is eligible for the 4-cycle latency.
+
+So a pointer-chasing loop like this:
+
+```
+xor esi, esi
+.loop
+mov rdi, [rdi + rsi*4]
+test rdi, rdi ;  exit on null ptr
+jnz .loop
+```
+
+Can run at 4 cycles per iteration, but the identical loop runs at 5 cycles per iteration if the initial zeroing of `rsi` is changed from `xor esi, esi` to `mov esi, 0`, since former is a zeroing idiom while the latter is not.
+
+This is mostly a curiosity since if you know the index register `rsi` is always zero (as in the above example), you'd simply omit it from the addressing entirely. However, perhaps you have a scenario where `rsi` is often but not always zero, in that case a check for zero followed by an explicit xor-zeroing could speed it up by a cycle when the index is zero:
+
+```
+test rsi, rsi
+jnz notzero
+xor esi, esi  ; semantically redundant, but speeds things up!
+notzero:
+; loop goes here
+```
+
+Perhaps more interesting that this fairly obscure optimization possibility is the implication for the micro-architecture. It implies that the decision on whether an address generation is simple or complex is decided at least as late as the rename stage, since that is where this zeroed register information is available (dynamically). It means that simple-vs-complex is not decided earlier, near the decode stage, based on the static form of the address - as one might have expected (as I did).
 
 # Unconfirmed
 
