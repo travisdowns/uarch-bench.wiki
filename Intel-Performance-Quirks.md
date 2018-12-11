@@ -115,6 +115,12 @@ Perhaps more interesting that this fairly obscure optimization possibility is th
 
 Reported and discussed [on RWT](https://www.realworldtech.com/forum/?threadid=179004).
 
+### Registers zeroed via vzeroall are sometimes slower to use as source operands
+
+When the most recent modification of register has been to zero it with `vzeroall`, it seems to stay in a special state that causes slowdowns when used as a source (this stops as soon as the register is written to). In particular, a dependent series of `vpaddq` instruction using a `vzeroall`-zeroed `ymm` register seems to take 1.67 cycles, rather than the expected 1 cycle, on SKL and SKLX.
+
+More details and initial report [at RWT](https://www.realworldtech.com/forum/?threadid=179591).
+
 # Unconfirmed
 
 I haven't confirmed quirks in this section myself, but they have been reported elsewhere.
