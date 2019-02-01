@@ -128,11 +128,3 @@ I haven't confirmed quirks in this section myself, but they have been reported e
 ### Dirty data in the L2 comes into L1 in the dirty state so it needs to be written back when evicted
 
 This seems like it would obviously affect L1 <-> L2 throughput since you would need an additional L1 access to read the line to write back and an additional access to L2 to accept the evicted line (and also probably an L2 -> L3 writeback), but on the linked post the claim was actually that it increased the latency of L2-resident pointer chasing. It isn't clear on what uarch the results were obtained. 
-
-### It is possible to have 100% 4K aliasing even when no loads alias
-
-This is the "Only Y" case [in this StackOverflow answer](https://stackoverflow.com/a/53330296), where the Y load should always be before the store, and at the same relative offset, so the aliasing should be zero - but Hadi reports 100% 4k false aliasing (as determined by the performance counter). Essentially, a loop with a body like this:
-
-    z[i] = y[i];
-
-Shows aliasing even when `(z - y) % 4096 == 0` which is not what you would expect because the load of `y[i]` comes before the store to `z[i]` and it is those two loads from the same iteration that have "aliasing" potential (same bottom 12 bits), but since the load comes first there should be no aliasing...
