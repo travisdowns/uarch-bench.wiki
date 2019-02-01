@@ -26,4 +26,4 @@ https://software.intel.com/en-us/forums/software-tuning-performance-optimization
 
 John McCalpin's description of how coherency works in KNL and Skylake-SP is excellent:
 
-[Topology and Cache Coherence in Knights Landing and Skylake Xeon Processors](https://www.ixpug.org/documents)/1524216121knl_skx_topology_coherence_2018-03-23.pptx
+[Topology and Cache Coherence in Knights Landing and Skylake Xeon Processors](https://www.ixpug.org/documents/1524216121knl_skx_topology_coherence_2018-03-23.pptx)
