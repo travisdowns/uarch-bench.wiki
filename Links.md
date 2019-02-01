@@ -21,3 +21,9 @@ Miscellaneous links that I'll probably want to read again in the future.
 Descripiton of how to map offcore traffic counters to specific locations on the die, and a bit about the types of busses that are involved:
 
 https://software.intel.com/en-us/forums/software-tuning-performance-optimization-platform-monitoring/topic/777530
+
+## Coherency Etc
+
+John McCalpin's description of how coherency works in KNL and Skylake-SP is excellent:
+
+[Topology and Cache Coherence in Knights Landing and Skylake Xeon Processors](https://www.ixpug.org/documents)/1524216121knl_skx_topology_coherence_2018-03-23.pptx
