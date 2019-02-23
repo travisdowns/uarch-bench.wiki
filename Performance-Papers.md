@@ -11,3 +11,6 @@ CPU performance papers, often Intel or x86 specific.
 **Reverse Engineering of Cache Replacement Policies in Intel Microprocessors and Their Evaluation**
 
 [This paper](http://embedded.cs.uni-saarland.de/publications/ISPASS14.pdf) describes PLRU replacement models for the CPU cache, including experimental evaluation of the Core 2 Duo caches, with the result that three different strategies appear to be used across three models. 
+
+**BlackjackBench: Portable Hardware Characterization with Automated Results Analysis**
+[This paper](https://www.icl.utk.edu/files/publications/2012/icl-utk-525-2012.pdf) has micro-benchmarks designed to suss out hardware details like cache sizes, instruction latencies, etc and includes description of automatically interpreting the results.
