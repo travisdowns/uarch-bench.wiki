@@ -34,24 +34,24 @@ For example, to count just demand data loads that miss, use `0x01 | 0x20 == 0x21
 
 Now that we know how that all works, we can observe the events in the manual are simple various selected combinations of the above bits, some with misleading or incomplete documentation. I'll reproduce the "named" events here with comments if anything is confusing. Note that the table use the notation `E1H` for `0xE1` unlike the rest of this document.
 
-| events | umask | SDM name | SDM description | Actual |
+| events | umask | SDM name (with L2_RQSTS prefix) | SDM description | Actual |
 |-|-|-|-|-|
-| 24H | 21H | L2_RQSTS.DEMAND_DATA_RD_MISS | Demand Data Read requests that missed L2, no rejects. | Correct |
-| 24H | 22H | L2_RQSTS.RFO_MISS | RFO requests that missed L2. | Correct. Note that this includes SW RFO prefetches like `prefetchw`. |
-| 24H | 24H | L2_RQSTS.CODE_RD_MISS | L2 cache misses when fetching instructions. | Correct |
-| 24H | 27H | L2_RQSTS.ALL_DEMAND_MISS | Demand requests that missed L2. | Correct for some definition of "demand". This event is simply the sum of the three events above: so it includes instruction fetch/prefetch misses.  |
-| 24H | 38H | L2_RQSTS.PF_MISS | Requests from the L1/L2/L3 hardware prefetchers or load software prefetches that miss L2 cache. | Seems correct except for mention of L3 HW prefetcher, the implicit exclusion of _store_ SW prefetch (like `prefetchw`) is correct |
-| 24H | 3FH | L2_RQSTS.MISS | All requests that missed L2. | Correct |
-| 24H | 41H | L2_RQSTS.DEMAND_DATA_RD_HIT | Demand Data Read requests that hit L2 cache. | Wrong because it only includes hits where the line was in S/E state, not M. Should be umask=`C1H`. |
-| 24H | 42H | L2_RQSTS.RFO_HIT | RFO requests that hit L2 cache. | Wrong for same reason as above, should be `C2H` - this is corrected in newest 01.org event downloads. |
-| 24H | 44H | L2_RQSTS.CODE_RD_HIT | L2 cache hits when fetching instructions. | More or less correct - in principle this excludes M lines as above, but that event is vanishingly small in most applications. |
-| 24H | D8H | L2_RQSTS.PF_HIT | Prefetches that hit L2. | Oddly, this one is correct as it includes M lines |
-| 24H | E1H | L2_RQSTS.ALL_DEMAND_DATA_RD | All demand data read requests to L2. | Correct |
-| 24H | E2H | L2_RQSTS.ALL_RFO | All L RFO requests to L2. | Correct, although I don't know what the L in "L RFO" is |
-| 24H | E4H | L2_RQSTS.ALL_CODE_RD | All L2 code requests. | Correct (note this one does include M-state code lines) |
-| 24H | E7H | L2_RQSTS.ALL_DEMAND_REFERENCES | All demand requests to L2. | Correct, as long as your definition of "demand" includes code fetches, and SW RFO prefetches |
-| 24H | F8H | L2_RQSTS.ALL_PF | All requests from the L1/L2/L3 hardware prefetchers or load software prefetches. | Correct |
-| 24H | EFH | L2_RQSTS.REFERENCES | All requests to L2. | _All_ requests would probably be umask=`FFH` - this event is specifically excluding `10H` which is L2 prefetch requests, so it does not include requests originating within the L2 prefetcher itself: perhaps better named "all incoming" requests or something like that. |
+| 24H | 21H | DEMAND_DATA_RD_MISS | Demand Data Read requests that missed L2, no rejects. | Correct |
+| 24H | 22H | RFO_MISS | RFO requests that missed L2. | Correct. Note that this includes SW RFO prefetches like `prefetchw`. |
+| 24H | 24H | CODE_RD_MISS | L2 cache misses when fetching instructions. | Correct |
+| 24H | 27H | ALL_DEMAND_MISS | Demand requests that missed L2. | Correct for some definition of "demand". This event is simply the sum of the three events above: so it includes instruction fetch/prefetch misses.  |
+| 24H | 38H | PF_MISS | Requests from the L1/L2/L3 hardware prefetchers or load software prefetches that miss L2 cache. | Seems correct except for mention of L3 HW prefetcher, the implicit exclusion of _store_ SW prefetch (like `prefetchw`) is correct |
+| 24H | 3FH | MISS | All requests that missed L2. | Correct |
+| 24H | 41H | DEMAND_DATA_RD_HIT | Demand Data Read requests that hit L2 cache. | Wrong because it only includes hits where the line was in S/E state, not M. Should be umask=`C1H`. |
+| 24H | 42H | RFO_HIT | RFO requests that hit L2 cache. | Wrong for same reason as above, should be `C2H` - this is corrected in newest 01.org event downloads. |
+| 24H | 44H | CODE_RD_HIT | L2 cache hits when fetching instructions. | More or less correct - in principle this excludes M lines as above, but that event is vanishingly small in most applications. |
+| 24H | D8H | PF_HIT | Prefetches that hit L2. | Oddly, this one is correct as it includes M lines |
+| 24H | E1H | ALL_DEMAND_DATA_RD | All demand data read requests to L2. | Correct |
+| 24H | E2H | ALL_RFO | All L RFO requests to L2. | Correct, although I don't know what the L in "L RFO" is |
+| 24H | E4H | ALL_CODE_RD | All L2 code requests. | Correct (note this one does include M-state code lines) |
+| 24H | E7H | ALL_DEMAND_REFERENCES | All demand requests to L2. | Correct, as long as your definition of "demand" includes code fetches, and SW RFO prefetches |
+| 24H | F8H | ALL_PF | All requests from the L1/L2/L3 hardware prefetchers or load software prefetches. | Correct |
+| 24H | EFH | REFERENCES | All requests to L2. | _All_ requests would probably be umask=`FFH` - this event is specifically excluding `10H` which is L2 prefetch requests, so it does not include requests originating within the L2 prefetcher itself: perhaps better named "all incoming" requests or something like that. |
  
 ---
 
