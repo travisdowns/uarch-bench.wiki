@@ -4,7 +4,7 @@ Miscellaneous notes on `perf` and especially `perf stat` and related functions t
 
 You should probably avoid the builtin hardware events like `L1-dcache-load-misses` since they have [questionable definitions](https://stackoverflow.com/q/52173478/149138).
 
-### L2
+### L2_RQSTS
 
 The `L2_RQSTS` events are good, but the description the manual is confusing and incorrect in places. For Skylake and derived archs (and probably Haswell), the functionality offered is fairly simple: every completed request is has two attributes: it's _origin_ (where the request came from) and the _result_ (did the request hit in the cache). There are 5 possible origins and 3 possible results, and the umask filters for any specified combination of result AND origin.
 
@@ -29,6 +29,29 @@ The 5 possible origins of L2 requests are encoded in bits 0-4 (the least signifi
 The masks can be combined in any way, and all events that match _any_ of the selected _origins_ **and** _any_ of the selected _results_ be counted. This means that you always need to include at least one origin bit and one result bit, or else the result is always zero.
 
 For example, to count just demand data loads that miss, use `0x01 | 0x20 == 0x21`. To count all misses of any type use `0x20 | 0x1F`. To count all RFO requests regardless of the result `0xE0 | 0x02`, and so on.
+
+**Events from the manual**
+
+Now that we know how that all works, we can observe the events in the manual are simple various selected combinations of the above bits, some with misleading or incomplete documentation. I'll reproduce the "named" events here with comments if anything is confusing. 
+
+| events | umask | SDM name | SDM description |
+|-|-|-|-|
+| 24H | 21H | L2_RQSTS.DEMAND_DATA_RD_MISS | Demand Data Read requests that missed L2, no rejects.
+| 24H | 22H | L2_RQSTS.RFO_MISS | RFO requests that missed L2.
+| 24H | 24H | L2_RQSTS.CODE_RD_MISS | L2 cache misses when fetching instructions.
+| 24H | 27H | L2_RQSTS.ALL_DEMAND_MISS | Demand requests that missed L2.
+| 24H | 38H | L2_RQSTS.PF_MISS | Requests from the L1/L2/L3 hardware prefetchers or load software prefetches that miss L2 cache.
+| 24H | 3FH | L2_RQSTS.MISS | All requests that missed L2.
+| 24H | 41H | L2_RQSTS.DEMAND_DATA_RD_HIT | Demand Data Read requests that hit L2 cache.
+| 24H | 42H | L2_RQSTS.RFO_HIT | RFO requests that hit L2 cache.
+| 24H | 44H | L2_RQSTS.CODE_RD_HIT | L2 cache hits when fetching instructions.
+| 24H | D8H | L2_RQSTS.PF_HIT | Prefetches that hit L2.
+| 24H | E1H | L2_RQSTS.ALL_DEMAND_DATA_RD | All demand data read requests to L2. 
+| 24H | E2H | L2_RQSTS.ALL_RFO | All L RFO requests to L2.
+| 24H | E4H | L2_RQSTS.ALL_CODE_RD | All L2 code requests.
+| 24H | E7H | L2_RQSTS.ALL_DEMAND_REFERENCES | All demand requests to L2.
+| 24H | F8H | L2_RQSTS.ALL_PF | All requests from the L1/L2/L3 hardware prefetchers or load software prefetches.
+| 24H | EFH | L2_RQSTS.REFERENCES | All requests to L2.
  
 ---
 
