@@ -1,5 +1,8 @@
 Miscellaneous links that I'll probably want to read again in the future.
 
+<!--ts-->
+<!--te-->
+
 # Memory
 
 ## DRAM
