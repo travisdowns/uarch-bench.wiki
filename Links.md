@@ -1,6 +1,14 @@
 Miscellaneous links that I'll probably want to read again in the future.
 
 <!--ts-->
+   * [Memory](#memory)
+      * [DRAM](#dram)
+      * [L3/Superqueue](#l3superqueue)
+      * [Coherency Etc](#coherency-etc)
+   * [ALU/Core](#alucore)
+
+<!-- Added by: tdowns, at: 2019-03-04T20:18-03:00 -->
+
 <!--te-->
 
 # Memory
