@@ -1,5 +1,8 @@
 Miscellaneous links that I'll probably want to read again in the future.
 
+<!-- To update use:
+cd ~/dev/uarch-bench.wiki/ && add-toc.sh Links.md && cd -
+-->
 <!--ts-->
    * [Memory](#memory)
       * [DRAM](#dram)
