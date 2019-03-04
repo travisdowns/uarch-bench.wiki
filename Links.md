@@ -9,8 +9,9 @@ cd ~/dev/uarch-bench.wiki/ && add-toc.sh Links.md && cd -
       * [L3/Superqueue](#l3superqueue)
       * [Coherency Etc](#coherency-etc)
    * [ALU/Core](#alucore)
+   * [Timing](#timing)
 
-<!-- Added by: tdowns, at: 2019-03-04T20:18-03:00 -->
+<!-- Added by: tdowns, at: 2019-03-04T20:21-03:00 -->
 
 <!--te-->
 
