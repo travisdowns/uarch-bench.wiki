@@ -28,6 +28,6 @@ John McCalpin's description of how coherency works in KNL and Skylake-SP is exce
 
 [Topology and Cache Coherence in Knights Landing and Skylake Xeon Processors](https://www.ixpug.org/documents/1524216121knl_skx_topology_coherence_2018-03-23.pptx)
 
-### ALU/Core
+# ALU/Core
 
 [The thesis **Combining static and dynamic approaches to model loop performance in HPC**](https://pdfs.semanticscholar.org/4665/1a6ae327dd5b29da854f2eb1cf48b2014a02.pdf) has lots of good stuff in the appendices A and B, including methodologies for measuring the little-known load matrix size.
