@@ -50,3 +50,5 @@ John McCalpin's description of how coherency works in KNL and Skylake-SP is exce
 # Timing
 
 John McCalpin on the costs of `rdtsc` and `rdtscp` on [Intel Forum](https://software.intel.com/en-us/forums/software-tuning-performance-optimization-platform-monitoring/topic/697093).
+
+Another [forum post](https://software.intel.com/en-us/forums/software-tuning-performance-optimization-platform-monitoring/topic/531142) with more `rdtsc` details and some kernel module to measure performance.
