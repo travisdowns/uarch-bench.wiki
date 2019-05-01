@@ -6,7 +6,7 @@ You should probably avoid the builtin hardware events like `L1-dcache-load-misse
 
 ### Undocumented Fill Buffer Event
 
-Undocumented event=0x48 umask=0x4 seems to count "fill buffer allocations", i.e., the number of times a fill buffer was allocated for any type of request (demand load, store, prefetch, L1 dirty line writeback, etc). More details at [RWT](https://www.realworldtech.com/forum/?threadid=184472&curpostid=184472).
+Undocumented event=0x48 umask=0x4 seems to count "fill buffer allocations", i.e., the number of times a fill buffer was allocated for any type of request (demand load, store, prefetch, L1 dirty line writeback, etc). Works on SKL and SKX but not CNL. More details at [RWT](https://www.realworldtech.com/forum/?threadid=184472&curpostid=184472).
 
 ### L2_RQSTS
 
