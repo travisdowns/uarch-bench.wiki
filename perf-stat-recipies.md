@@ -4,6 +4,10 @@ Miscellaneous notes on `perf` and especially `perf stat` and related functions t
 
 You should probably avoid the builtin hardware events like `L1-dcache-load-misses` since they have [questionable definitions](https://stackoverflow.com/q/52173478/149138).
 
+### Undocumented Fill Buffer Event
+
+Undocumented event=0x48 umask=0x4 seems to count "fill buffer allocations", i.e., the number of times a fill buffer was allocated for any type of request (demand load, store, prefetch, L1 dirty line writeback, etc). More details at [RWT](https://www.realworldtech.com/forum/?threadid=184472&curpostid=184472).
+
 ### L2_RQSTS
 
 The `L2_RQSTS` events are good, but the description the manual is confusing and incorrect in places. For Skylake and derived archs (and probably Haswell), the functionality offered is fairly simple: every completed request is has two attributes: it's _origin_ (where the request came from) and the _result_ (did the request hit in the cache). There are 5 possible origins and 3 possible results, and the umask filters for any specified combination of result AND origin.
