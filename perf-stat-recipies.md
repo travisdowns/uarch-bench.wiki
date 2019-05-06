@@ -50,7 +50,7 @@ Now that we know how that all works, we can observe the events in the manual are
 | 24H | 3FH | MISS | All requests that missed L2. | Correct |
 | 24H | 41H | DEMAND_DATA_RD_HIT | Demand Data Read requests that hit L2 cache. | Wrong because it only includes hits where the line was in S/E state, not M. Should be umask=`C1H`. **This is corrected in the March 2019 01.org downloads.** |
 | 24H | 42H | RFO_HIT | RFO requests that hit L2 cache. | Wrong for same reason as above, should be `C2H` - this is corrected in newest 01.org event downloads. |
-| 24H | 44H | CODE_RD_HIT | L2 cache hits when fetching instructions. | More or less correct - in principle this excludes M lines as above, but that event is vanishingly small in most applications.  ** This is corrected to include M lines in the March 2019 01.org downloads.** |
+| 24H | 44H | CODE_RD_HIT | L2 cache hits when fetching instructions. | More or less correct - in principle this excludes M lines as above, but that event is vanishingly small in most applications.  **This is corrected to include M lines in the March 2019 01.org downloads.** |
 | 24H | D8H | PF_HIT | Prefetches that hit L2. | Oddly, this one is correct as it includes M lines |
 | 24H | E1H | ALL_DEMAND_DATA_RD | All demand data read requests to L2. | Correct |
 | 24H | E2H | ALL_RFO | All L RFO requests to L2. | Correct, although I don't know what the L in "L RFO" is |
