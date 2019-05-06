@@ -36,6 +36,8 @@ For example, to count just demand data loads that miss, use `0x01 | 0x20 == 0x21
 
 **Events from the manual**
 
+** This section is left here for historical purposes. Intel have fixed the umasks on the events marked "Wrong" below in their newest event [JSON files downloads on 01.org](https://download.01.org/perfmon/index/). Those files aren't versioned, so I can't tell when the update happened, but it may have been around mid-March based on [this change](https://git.kernel.org/pub/scm/linux/kernel/git/ak/linux-misc.git/commit/?h=perf/intel-json-updates-20190314-1&id=d65f68542acd7353c98239960b7b2c36858d2d7b).
+
 Now that we know how that all works, we can observe the events in the manual are simple various selected combinations of the above bits, some with misleading or incomplete documentation. I'll reproduce the "named" events here with comments if anything is confusing. Note that the table use the notation `E1H` for `0xE1` unlike the rest of this document.
 
 | events | umask | SDM name (with L2_RQSTS prefix) | SDM description | Actual |
@@ -46,9 +48,9 @@ Now that we know how that all works, we can observe the events in the manual are
 | 24H | 27H | ALL_DEMAND_MISS | Demand requests that missed L2. | Correct for some definition of "demand". This event is simply the sum of the three events above: so it includes instruction fetch/prefetch misses.  |
 | 24H | 38H | PF_MISS | Requests from the L1/L2/L3 hardware prefetchers or load software prefetches that miss L2 cache. | Seems correct except for mention of L3 HW prefetcher, the implicit exclusion of _store_ SW prefetch (like `prefetchw`) is correct |
 | 24H | 3FH | MISS | All requests that missed L2. | Correct |
-| 24H | 41H | DEMAND_DATA_RD_HIT | Demand Data Read requests that hit L2 cache. | Wrong because it only includes hits where the line was in S/E state, not M. Should be umask=`C1H`. |
+| 24H | 41H | DEMAND_DATA_RD_HIT | Demand Data Read requests that hit L2 cache. | Wrong because it only includes hits where the line was in S/E state, not M. Should be umask=`C1H`. **This is corrected in the March 2019 01.org downloads.** |
 | 24H | 42H | RFO_HIT | RFO requests that hit L2 cache. | Wrong for same reason as above, should be `C2H` - this is corrected in newest 01.org event downloads. |
-| 24H | 44H | CODE_RD_HIT | L2 cache hits when fetching instructions. | More or less correct - in principle this excludes M lines as above, but that event is vanishingly small in most applications. |
+| 24H | 44H | CODE_RD_HIT | L2 cache hits when fetching instructions. | More or less correct - in principle this excludes M lines as above, but that event is vanishingly small in most applications.  ** This is corrected to include M lines in the March 2019 01.org downloads.** |
 | 24H | D8H | PF_HIT | Prefetches that hit L2. | Oddly, this one is correct as it includes M lines |
 | 24H | E1H | ALL_DEMAND_DATA_RD | All demand data read requests to L2. | Correct |
 | 24H | E2H | ALL_RFO | All L RFO requests to L2. | Correct, although I don't know what the L in "L RFO" is |
