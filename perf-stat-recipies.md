@@ -27,7 +27,7 @@ The 5 possible origins of L2 requests are encoded in bits 0-4 (the least signifi
 |`0x01`| Demand read requests | Demand read requests originating from the core (does not include SW prefetch) |
 |`0x02`| RFO requests | RFOs originating from stores in the core - such as "blind stores" without a read first, **and** software RFO prefetches like `prefetchw`. |
 |`0x04`| Instruction reads | Reads originating from misses in the L1I cache |
-|`0x08`| L1 prefetch requests | Requests originating from L1 HW prefetcher _or softwware load prefetch requests (but not store SW prefetches like `prefetchw`_, and possibly also NPP<sup>2</sup> |
+|`0x08`| L1 prefetch requests | Requests originating from L1 HW prefetcher _or softwware load prefetch requests_ (but not store SW prefetches like `prefetchw`, and possibly also NPP<sup>2</sup>) |
 |`0x10`| L2 HW prefetcher | Requests originating from within the L2 HW prefetcher itself |
 
 The masks can be combined in any way, and all events that match _any_ of the selected _origins_ **and** _any_ of the selected _results_ be counted. This means that you always need to include at least one origin bit and one result bit, or else the result is always zero.
