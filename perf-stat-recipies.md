@@ -27,7 +27,7 @@ The 5 possible origins of L2 requests are encoded in bits 0-4 (the least signifi
 |`0x01`| Demand read requests | Demand read requests originating from the core (does not include SW prefetch) |
 |`0x02`| RFO requests | RFOs originating from stores in the core - such as "blind stores" without a read first, **and** software RFO prefetches like `prefetchw` |
 |`0x04`| Instruction reads | Reads originating from misses in the L1I cache |
-|`0x08`| L1 prefetch requests | Requests originating from L1 HW prefetcher _or softwware load prefetch requests_ (but not store SW prefetches like `prefetchw`, and possibly also NPP<sup>2</sup>) |
+|`0x08`| L1 prefetch requests | Requests originating from L1 HW prefetcher _or software load prefetch requests_ (but not store SW prefetches like `prefetchw`, and possibly also NPP<sup>2</sup>) |
 |`0x10`| L2 HW prefetcher | Requests originating from within the L2 HW prefetcher itself |
 
 The masks can be combined in any way, and all events that match _any_ of the selected _origins_ **and** _any_ of the selected _results_ be counted. This means that you always need to include at least one origin bit and one result bit, or else the result is always zero.
@@ -69,4 +69,4 @@ Now that we know how that all works, we can observe the events in the manual are
 
 <sup>1</sup> I haven't actually jumped through the hoops to carefully test that both the E and S state are covered, just that non-M lines fall into this category - but it seems very likely that would be the case. It can be quite hard to actually ensure you have a line in the E state (as opposed to S) since the cache may decide to bring it in either state depending on opaque heuristics.
 
-<sup>2</sup> NPP is the _next-page prefetcher_ about which little information is available (some limited and empirical observations can be found [here](https://software.intel.com/en-us/forums/software-tuning-performance-optimization-platform-monitoring/topic/593830#comment-1840365). Even when all other prefetchers are disabled, I observe one `umask=0x80` event for every accessed page, so perhaps the NPP makes some type of request to the L2 which is flagged in this category.
+<sup>2</sup> NPP is the _next-page prefetcher_ about which little information is available (some limited and empirical observations can be found [here](https://software.intel.com/en-us/forums/software-tuning-performance-optimization-platform-monitoring/topic/593830#comment-1840365)). Even when all other prefetchers are disabled, I observe one `umask=0x80` event for every accessed page, so perhaps the NPP makes some type of request to the L2 which is flagged in this category.
