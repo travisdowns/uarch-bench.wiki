@@ -71,7 +71,7 @@ This benchmark performs a series of randomized loads<sup>[3](#user-content-f3)</
 
 In some sense, we are now achieving a bandwidth of 64 bytes from the L2, since we know that a full cache line is coming in every cycle. In a more real sense, we aren't, since we only make a single read of each line, which means at most 32 bytes if we do a full-width 256-bit AVX read. So we need a second read to really get to 64 bytes of _consumed_ bandwidth per line. What happens then?
 
-We can run this test with `./uarch-bench.sh --test-name=memory/bandwidth/bandwidth-normal-128`, which is even simpler than the earlier test as it is a linear read test, 32 bytes at a time. Results;
+We can run this test with `./uarch-bench.sh --test-name=memory/bandwidth/load/bandwidth-normal-128`, which is even simpler than the earlier test as it is a linear read test, 32 bytes at a time. Results;
 
 ```
 ** Running group memory/bandwidth : Linear AVX2 loads **
