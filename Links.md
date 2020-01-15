@@ -47,6 +47,12 @@ John McCalpin's description of how coherency works in KNL and Skylake-SP is exce
 
 [The thesis **Combining static and dynamic approaches to model loop performance in HPC**](https://pdfs.semanticscholar.org/4665/1a6ae327dd5b29da854f2eb1cf48b2014a02.pdf) has lots of good stuff in the appendices A and B, including methodologies for measuring the little-known load matrix size.
 
+## Voltage
+
+[Skylake voltage](http://forum.notebookreview.com/threads/undervolting-e-g-skylake-in-linux.807953/) thread on notebook review.
+
+[Underclock](https://github.com/mihic/linux-intel-undervolt) readme, including links to three tools that do the heavy lifting for you. 
+
 # Timing
 
 John McCalpin on the costs of `rdtsc` and `rdtscp` on [Intel Forum](https://software.intel.com/en-us/forums/software-tuning-performance-optimization-platform-monitoring/topic/697093).
