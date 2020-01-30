@@ -17,6 +17,10 @@ cd ~/dev/uarch-bench.wiki/ && add-toc.sh Links.md && cd -
 
 # Memory
 
+## Caches
+
+[Cache behavior for all recent Intel](https://uops.info/cache.html) at uops.info.
+
 ## DRAM
 
 [Detailed DDR4 stuff](https://www.systemverilog.io/ddr4-basics)
