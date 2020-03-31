@@ -41,6 +41,10 @@ Descripiton of how to map offcore traffic counters to specific locations on the 
 
 https://software.intel.com/en-us/forums/software-tuning-performance-optimization-platform-monitoring/topic/777530
 
+## TLB/paging
+
+Reverse engineering of the intermediate paging caches: [Reverse Engineering Hardware Page Table CachesUsing Side-Channel Attacks on the MMU](https://download.vusec.net/papers/revanc_ir-cs-77.pdf)
+
 ## Coherency Etc
 
 John McCalpin's description of how coherency works in KNL and Skylake-SP is excellent:
