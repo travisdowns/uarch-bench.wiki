@@ -10,7 +10,7 @@ Undocumented event=0x48 umask=0x4 seems to count "fill buffer allocations", i.e.
 
 ### L2_RQSTS
 
-The `L2_RQSTS` events are good, but the description the manual is confusing and incorrect in places. For Skylake and derived archs (and probably Haswell), the functionality offered is fairly simple: every completed request is has two attributes: it's _origin_ (where the request came from) and the _result_ (did the request hit in the cache). There are 5 possible origins and 3 possible results, and the umask filters for any specified combination of result AND origin.
+The `L2_RQSTS` events are good, but the description the manual is confusing and incorrect in places. For Skylake and derived archs (and probably Haswell), the functionality offered is fairly simple: every completed request is has two attributes: its _origin_ (where the request came from) and the _result_ (did the request hit in the cache). There are 5 possible origins and 3 possible results, and the umask filters for any specified combination of result AND origin.
 
 The 3 possible results are encoded in bits 5-7 (3 most significant bits of the origin) as follows:
 
