@@ -128,3 +128,9 @@ I haven't confirmed quirks in this section myself, but they have been reported e
 ### Dirty data in the L2 comes into L1 in the dirty state so it needs to be written back when evicted
 
 This seems like it would obviously affect L1 <-> L2 throughput since you would need an additional L1 access to read the line to write back and an additional access to L2 to accept the evicted line (and also probably an L2 -> L3 writeback), but on the linked post the claim was actually that it increased the latency of L2-resident pointer chasing. It isn't clear on what uarch the results were obtained. 
+
+### After an integer to FP bypass, latency can be increased indefinitely
+
+When an FP instruction receives an input from a SIMD integer instruction, we expect a bypass delay, but [Peter Cordes reports](https://stackoverflow.com/questions/58568514/does-skylake-need-vzeroupper-for-turbo-clocks-to-recover-after-a-512-bit-instruc/58576226#comment103469345_58576226) that this delay can affect _all operands indefinitely_ even when the other operands are FP and when bypass definitely not longer occurs:
+
+ > xsave/rstor can fix the issue where writing a register with a SIMD-integer instruction like paddd creates extra latency indefinitely for reading it with an FP instruction, affecting latency from both inputs. e.g. paddd xmm0, xmm0 then in a loop addps xmm1, xmm0 has 5c latency instead of the usual 4, until the next save/restore. It's bypass latency but still happens even if you don't touch the register until after the paddd has definitely retired (by padding with >ROB uops) before the loop.
