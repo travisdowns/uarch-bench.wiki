@@ -121,7 +121,7 @@ When the most recent modification of register has been to zero it with `vzeroall
 
 More details and initial report [at RWT](https://www.realworldtech.com/forum/?threadid=179591).
 
-### Uops that unlaminate must be part of the same allocation group
+### Uops from an unlaminated instructon must be part of the same allocation group
 
 Normally, if an instruction requires more than one fused-domain uop, the component uops can be renamed (the rename bottleneck of 4 or 5 per cycle is the one of the narrowest bottlenecks on most Intel CPUs) without regard to instruction boundaries. That is, there is no issue if uops from a single instruction fall into different rename groups. As an example, alternating two and three uop instructions could be renamed as `AABB BAAB BBAA BBBA ...`, where `AA` and `BBB` are two and three uops sequences from each instruction and the spacing shows the 4-uop rename groups: uops from a single instruction span freely across groups.
 
