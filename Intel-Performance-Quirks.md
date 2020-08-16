@@ -16,7 +16,7 @@ Discussion at the bottom of [this SO answer and the comments](https://stackoverf
 
 ### Short form adc and sbb using the accumulator (rax, eax, ax, al) are two uops on Broadwell and Skylake
 
-In Broadwell and Skylake, _most_ uses of `adc` and `sbb` only take one uop, versus two on prior generations. However, the "short form" specially encoded versions, which use the `rax` register (and all the sub-registers like `eax`, `ax` and `al`), still take 2-uops.
+In Broadwell and Skylake, _most_ uses of `adc` and `sbb` only take one uop, versus two on prior generations. However, the "short form" specially encoded versions, which use the `rax` register (and all the sub-registers like `eax`, `ax` and `al`), still take two uops.
 
 This short form is only used with an immediate operand and of the same size as the destination register (or 32 bits for `rax`), so isn't wouldn't be used (for example) for an addition to `eax` if the immediate fits in a byte, because the 2-byte opcode form would be 2 bytes shorter (one byte longer opcode, but three bytes shorter immediate).
 
