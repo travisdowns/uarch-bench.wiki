@@ -121,6 +121,16 @@ When the most recent modification of register has been to zero it with `vzeroall
 
 More details and initial report [at RWT](https://www.realworldtech.com/forum/?threadid=179591).
 
+### Uops that unlaminate must be part of the same allocation group
+
+Normally, if an instruction requires more than one fused-domain uop, the component uops can be renamed (the rename bottleneck of 4 or 5 per cycle is the one of the narrowest bottlenecks on most Intel CPUs) without regard to instruction boundaries. That is, there is no issue if uops from a single instruction fall into different rename groups. As an example, alternating two and three uop instructions could be renamed as `AABB BAAB BBAA BBBA ...`, where `AA` and `BBB` are two and three uops sequences from each instruction and the spacing shows the 4-uop rename groups: uops from a single instruction span freely across groups.
+
+However, in the case that `AA` are two uops from an [_unlaminated_](https://stackoverflow.com/q/26046634) instruction (i.e., one which takes 1 slot in the uop cache but two rename slots), they apparently must appear in the _same_ rename (allocation) group. With the same example above, but with `A` behind an 1:2 unlaminated instruction and `B` unchanged as a 3-uop-at-decode instruction, the rename pattern would look like: `AABB BAAB BBAA BBBx AABB ...` where `x` is a 1-slot rename bubble, not present in the first example, caused by the requirement for unlaminated uops to be in the same rename group.
+
+In some cases with high density of unlaminated ops, this could cause a significant reduction in rename throughput, and this can sometimes be avoided with careful reordering.
+
+First known report by Andreas Abel in [this StackOverflow question](https://stackoverflow.com/q/63285234).
+
 # Unconfirmed
 
 I haven't confirmed quirks in this section myself, but they have been reported elsewhere.
