@@ -64,6 +64,10 @@ Now that we know how that all works, we can observe the events in the manual are
 | 24H | E7H | ALL_DEMAND_REFERENCES | All demand requests to L2. | Correct, as long as your definition of "demand" includes code fetches, and SW RFO prefetches |
 | 24H | F8H | ALL_PF | All requests from the L1/L2/L3 hardware prefetchers or load software prefetches. | Correct |
 | 24H | EFH | REFERENCES | All requests to L2. | _All_ requests would probably be umask=`FFH` - this event is specifically excluding `10H` which is L2 prefetch requests, so it does not include requests originating within the L2 prefetcher itself: perhaps better named "all incoming" requests or something like that. |
+
+### Cloud Counters
+
+AWS EC2 counters described in [this tweet](https://twitter.com/brendangregg/status/1255609119823683584).
  
 ---
 
