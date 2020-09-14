@@ -5,13 +5,18 @@ cd ~/dev/uarch-bench.wiki/ && add-toc.sh Links.md && cd -
 -->
 <!--ts-->
    * [Memory](#memory)
+      * [Caches](#caches)
       * [DRAM](#dram)
       * [L3/Superqueue](#l3superqueue)
+      * [TLB/paging](#tlbpaging)
       * [Coherency Etc](#coherency-etc)
    * [ALU/Core](#alucore)
+      * [Voltage](#voltage)
+      * [Power](#power)
    * [Timing](#timing)
+   * [Perf](#perf)
 
-<!-- Added by: tdowns, at: 2019-03-04T20:21-03:00 -->
+<!-- Added by: tdowns, at: Mon 14 Sep 2020 12:26:50 AM -03 -->
 
 <!--te-->
 
