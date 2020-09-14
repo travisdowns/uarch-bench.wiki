@@ -63,6 +63,14 @@ John McCalpin's description of how coherency works in KNL and Skylake-SP is exce
 
 [Underclock](https://github.com/mihic/linux-intel-undervolt) readme, including links to three tools that do the heavy lifting for you. 
 
+## Power
+
+Power and energy use. 
+
+[Energy Efficiency Features of the Intel Skylake-SPProcessor and Their Impact on Performance](https://arxiv.org/pdf/1905.12468.pdf) shows that 512-bit xor power consumption depends significantly on the number of bits which are flipped and also less strongly on the number of 1 bits in the output.
+
+[DGEMM performance is data-dependent](https://hal.inria.fr/hal-02401760/document) describes how matrix multiplication performance varies based on the element values, with constant values having the lowest energy (possibly due to fewer bit flips in the FMA and associated circuitry). 
+
 # Timing
 
 John McCalpin on the costs of `rdtsc` and `rdtscp` on [Intel Forum](https://software.intel.com/en-us/forums/software-tuning-performance-optimization-platform-monitoring/topic/697093).
