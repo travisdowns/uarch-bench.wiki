@@ -1,7 +1,11 @@
 Miscellaneous links that I'll probably want to read again in the future.
 
 <!-- To update use:
-cd ~/dev/uarch-bench.wiki/ && add-toc.sh Links.md && cd -
+cd ~/dev/uarch-bench.wiki/
+gh-md-toc --no-backup Links.md
+git add Links.md
+git commit -m 'update toc'
+git push
 -->
 <!--ts-->
    * [Memory](#memory)
