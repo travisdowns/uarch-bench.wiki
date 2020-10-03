@@ -144,3 +144,9 @@ This seems like it would obviously affect L1 <-> L2 throughput since you would n
 When an FP instruction receives an input from a SIMD integer instruction, we expect a bypass delay, but [Peter Cordes reports](https://stackoverflow.com/questions/58568514/does-skylake-need-vzeroupper-for-turbo-clocks-to-recover-after-a-512-bit-instruc/58576226#comment103469345_58576226) that this delay can affect _all operands indefinitely_ even when the other operands are FP and when bypass definitely not longer occurs:
 
  > xsave/rstor can fix the issue where writing a register with a SIMD-integer instruction like paddd creates extra latency indefinitely for reading it with an FP instruction, affecting latency from both inputs. e.g. paddd xmm0, xmm0 then in a loop addps xmm1, xmm0 has 5c latency instead of the usual 4, until the next save/restore. It's bypass latency but still happens even if you don't touch the register until after the paddd has definitely retired (by padding with >ROB uops) before the loop.
+
+### Loads have a delay of 4 cycles from allocation to dispatch
+
+Most operations can dispatch in the cycle following allocation, but according to IACA loads can only dispatch in the 4th cycle after allocation. I have not tested to see if real hardware follows this rules.
+
+Reported and discussed [on Twitter](https://twitter.com/trav_downs/status/1312223710292582404).
