@@ -149,4 +149,4 @@ When an FP instruction receives an input from a SIMD integer instruction, we exp
 
 Most operations can dispatch in the cycle following allocation, but according to IACA loads can only dispatch in the 4th cycle after allocation. I have not tested to see if real hardware follows this rules.
 
-Reported and discussed [on Twitter](https://twitter.com/trav_downs/status/1312223710292582404).
+Reported by Rivet Amber and discussed [on Twitter](https://twitter.com/trav_downs/status/1312223710292582404).
