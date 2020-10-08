@@ -36,7 +36,7 @@ Discussion at [RWT](https://www.realworldtech.com/forum/?threadid=173441&curpost
 
 ### The 4-cycle load-to-load latency applies only in the load-feeds-load case <a id="lfl">
 
-A load using an addressing mode like `[reg + offset]` [may have a latency of 4 cycles](https://stackoverflow.com/a/51664696), which is the often-quoted best-case latency for recent Intel L1 caches - but this only applies when the value of `reg` was the result of an earlier load, e.g, in a pure pointer chasing loop. If the value of `reg` was instead calculated from an ALU instruction, the past path is not applicable, so the load will take 5 cycles (in addition to whatever latency the ALU operation adds).
+A load using an addressing mode like `[reg + offset]` [may have a latency of 4 cycles](https://stackoverflow.com/a/51664696), which is the often-quoted best-case latency for recent Intel L1 caches - but this only applies when the value of `reg` was the result of an earlier load, e.g, in a pure pointer chasing loop. If the value of `reg` was instead calculated from an ALU instruction, the fast path is not applicable, so the load will take 5 cycles (in addition to whatever latency the ALU operation adds).
 
 For example, the following pointer-chase runs at 4 cycles per iteration in a loop:
 
