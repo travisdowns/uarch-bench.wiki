@@ -89,3 +89,7 @@ Another [forum post](https://software.intel.com/en-us/forums/software-tuning-per
 # Perf
 
 [The only thing](http://cscads.rice.edu/Eranian-perf_events-CScADS-2011.pdf) I've found with any type of explanation of the *PEBS shadow* effect.
+
+# Misc
+
+[Intel, AMD, Graviton cloud CPU share](https://javatar.bluematrix.com/sellside/EmailDocViewer?encrypt=679cc0ab-d495-482e-b8b4-8d6bbc80aa27&co=Jefferies&mime=HTML&id=replaceme@bluematrix.com).
