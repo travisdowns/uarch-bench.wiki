@@ -131,6 +131,12 @@ In some cases with high density of unlaminated ops, this could cause a significa
 
 First known report by Andreas Abel in [this StackOverflow question](https://stackoverflow.com/q/63285234).
 
+### POP r12 is slower than other popping other registers (except rsp)
+
+The usual encoding for `pop r12` instruction is slower to decode (goes to the complex decoder, so limited to 1 per cycle) than popping to other registers (except `pop rsp` which is also slow). The cause seems to be that the short form of `pop` encodes the register into 3 bits of the opcode byte: those three bits can encode only 8 registers, of course, so the last bit to choose between the classic 32-bit registers (`rax` et al) and the x86-64 registers (`r8` through `r15`) lives in the REX prefix byte. In this encoding, `pop rsp` and `pop r12` share the same 3 bits and so the same opcode. As `pop rsp` needs to be handled specially, it gets handled by the complex decoder and `pop r12` gets sucked along for the ride (although it does ultimately decode to a single uop, unlike `pop rsp`).
+
+[Reported by Andreas Abel](https://stackoverflow.com/q/64791977/149138) with a [detailed explanation](https://stackoverflow.com/a/64796446/149138) of the effect given by Peter Cordes.
+
 # Unconfirmed
 
 I haven't confirmed quirks in this section myself, but they have been reported elsewhere.
@@ -147,6 +153,6 @@ When an FP instruction receives an input from a SIMD integer instruction, we exp
 
 ### Loads have a delay of 4 cycles from allocation to dispatch
 
-Most operations can dispatch in the cycle following allocation, but according to IACA loads can only dispatch in the 4th cycle after allocation. I have not tested to see if real hardware follows this rule or if it an error in IACA's model.
+Most operations can dispatch in the cycle following allocation, but according to IACA loads can only dispatch in the 4th cycle after allocation. I have not tested to see if real hardware follows this rule or if it an error in IACA's model. **Update:** I didn't find any evidence for this effect.
 
 Reported by Rivet Amber and discussed [on Twitter](https://twitter.com/trav_downs/status/1312223710292582404).
