@@ -137,13 +137,21 @@ The usual encoding for `pop r12` instruction is slower to decode (goes to the co
 
 [Reported by Andreas Abel](https://stackoverflow.com/q/64791977/149138) with a [detailed explanation](https://stackoverflow.com/a/64796446/149138) of the effect given by Peter Cordes.
 
+### Single uop instructions which have other forms that decode to 2 fused-domain uops go to the complex decoder
+
+This is the general case of the `pop r12` quirk mentioned above. For example, `cdq` results in only 1 uop, but it can only be decoded by the complex decoder. It seems like these instructions are mostly (all?) ones where some other variant *with the same opcode* needs >= 2 fused-domain uops. Presumably what happens is that the predecoder doesn't look beyond the opcode to distinguish the cases and sends them all the to complex decoder, which then ends up only emitting 1 uop in the simple cases.
+
+Reported by Andreas Abel [on StackOverflow](https://stackoverflow.com/q/61980149/149138) with the theory above relating to opcodes shared with 2+ uop variants fleshed out by myself, Andreas and Peter Cordes [in the comments](https://stackoverflow.com/questions/61980149/can-the-simple-decoders-in-recent-intel-microarchitectures-handle-all-1-%c2%b5op-inst/64036743#comment115721079_64036743).
+
 # Unconfirmed
 
 I haven't confirmed quirks in this section myself, but they have been reported elsewhere.
 
 ### Dirty data in the L2 comes into L1 in the dirty state so it needs to be written back when evicted
 
-This seems like it would obviously affect L1 <-> L2 throughput since you would need an additional L1 access to read the line to write back and an additional access to L2 to accept the evicted line (and also probably an L2 -> L3 writeback), but on the linked post the claim was actually that it increased the latency of L2-resident pointer chasing. It isn't clear on what uarch the results were obtained. 
+This seems like it would obviously affect L1 <-> L2 throughput since you would need an additional L1 access to read the line to write back and an additional access to L2 to accept the evicted line (and also probably an L2 -> L3 writeback), but on the linked post the claim was actually that it increased the latency of L2-resident pointer chasing. It isn't clear on what uarch the results were obtained.
+
+I could not reproduce this effect in my tests.
 
 ### After an integer to FP bypass, latency can be increased indefinitely
 
@@ -155,4 +163,4 @@ When an FP instruction receives an input from a SIMD integer instruction, we exp
 
 Most operations can dispatch in the cycle following allocation, but according to IACA loads can only dispatch in the 4th cycle after allocation. I have not tested to see if real hardware follows this rule or if it an error in IACA's model. **Update:** I didn't find any evidence for this effect.
 
-Reported by Rivet Amber and discussed [on Twitter](https://twitter.com/trav_downs/status/1312223710292582404).
+Reported by Rivet Amber and discussed [on Twitter](https://twitter.com/trav_downs/status/1312223710292582404). My tests seem to indicate that this effect does not occur.
