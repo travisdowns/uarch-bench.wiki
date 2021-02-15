@@ -50,6 +50,10 @@ Descripiton of how to map offcore traffic counters to specific locations on the 
 
 https://software.intel.com/en-us/forums/software-tuning-performance-optimization-platform-monitoring/topic/777530
 
+Description of the physical address to slice mapping (see references) and a strategy to have slice-locality in the L3:
+
+https://people.kth.se/~farshin/documents/slice-aware-eurosys19.pdf
+
 ## TLB/paging
 
 Reverse engineering of the intermediate paging caches: [Reverse Engineering Hardware Page Table CachesUsing Side-Channel Attacks on the MMU](https://download.vusec.net/papers/revanc_ir-cs-77.pdf)
