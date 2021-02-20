@@ -54,6 +54,10 @@ Description of the physical address to slice mapping (see references) and a stra
 
 https://people.kth.se/~farshin/documents/slice-aware-eurosys19.pdf
 
+Good description of the uncore and QPI linkes, including LLC. For Westmere but probably still relevant in many ways:
+
+[Intel Technology Journal](https://www.intel.com/content/dam/www/public/us/en/documents/research/2010-vol14-iss-3-intel-technology-journal.pdf)
+
 ## TLB/paging
 
 Reverse engineering of the intermediate paging caches: [Reverse Engineering Hardware Page Table CachesUsing Side-Channel Attacks on the MMU](https://download.vusec.net/papers/revanc_ir-cs-77.pdf)
