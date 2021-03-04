@@ -435,7 +435,7 @@ stfwd-raw-mixed @ 0x0x43e9c0
             mixed aliasing raw    median  60431.00     10.00
 ```
 
-Divide by `10,000` because there are 10 unrolled load pairs times 1000 iterations, and you get ~6.04 cycles/load pair. Note also there are 9 or 10 memory ordering clears per 1000 iterations. This happens because every ~1024 load pairs, we switch from global state (2) to global state (1) and subsequently get a single misprediction before switching back to state (2). We saw this before in the trained tests, but here the aliasing and non-aliasing loads are interleaved and equal in number, which tells us something new: **the counter that tracks successful hoisting in order to change from state (2) to state (3) isn't affected by non-hoisted aliasing loads**. This apparently means that any workload of mixed aliasing and non-aliasing loads will get occasional single mispredictions (after ~1024 hoisted loads) as we flip into state (1). This effect actually most of the `.04` in the measured `6.04` cycles: 10 mispredictions adds about 360 extra cycles to the runtime.
+Divide by `10,000` because there are 10 unrolled load pairs times 1000 iterations, and you get ~6.04 cycles/load pair. Note also there are 9 or 10 memory ordering clears per 1000 iterations. This happens because every ~1024 load pairs, we switch from global state (2) to global state (1) and subsequently get a single misprediction before switching back to state (2). We saw this before in the trained tests, but here the aliasing and non-aliasing loads are interleaved and equal in number, which tells us something new: **the counter that tracks successful hoisting in order to change from state (2) to state (1) isn't affected by non-hoisted aliasing loads**. This apparently means that any workload of mixed aliasing and non-aliasing loads will get occasional single mispredictions (after ~1024 hoisted loads) as we flip into state (1). This effect actually most of the `.04` in the measured `6.04` cycles: 10 mispredictions adds about 360 extra cycles to the runtime.
 
 We're almost there now. Let's use the same `nop-iterator.sh` script, but this time vary `REPCOUNT` from 1 to 1,000 to see if there is a phase change in behavior. Note that each `REPCOUNT` accounts for 2 loads. Here's the command I used:
 
@@ -467,6 +467,9 @@ Interesting future work on this subject that I may undertake (or that someone el
 * Determining the effect of 4K-aliasing. We know that a store followed by a load that shares the bottom 12 bits of address (i.e., whose address is the same modulo 4096) acts in some ways like an actually aliased load - but how this interacts with the predictor isn't clear (e.g., is the store forwarded and then later there is a machine clear when the error is detected?).
 * Trying to understand the purpose of state (1), which stops using the per-address predictors and lets all loads be hoisted. On the face of it, this seems mostly pointless, since at this point the per-address predictors should be doing a good job of allowing all loads to hoist anyways, and there are some downsides such as increased mispredictions. Perhaps this lets the CPU turn off or bypass the prediction circuitry entirely which may (a) save power or (b) improve load latency or (c) something else. One could try to test (a) by examining if state (1) is associated with a reduction in power draw via the REPL counters and (b) by trying to observe a decrease in some types of load latency.
 
+# Thanks
+
+Thanks to Noah Goldsteinn who pointed out an error in the text.
 
 ---
 
