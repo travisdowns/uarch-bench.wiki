@@ -48,7 +48,7 @@ On entry to the above code, `rsi` holds the address of a page-aligned heap alloc
 
 With this pair of instructions repeated 100 times and run with [[oneshot mode]] in uarch-bench using:
 
-    ./uarch-bench.sh --timer=libpfc --test-name=memory/store-fwd-try/stfwd-try1 --extra-events=MACHINE_CLEARS.MEMORY_ORDERING
+    ./uarch-bench.sh --timer=libpfc --test-name=studies/store-fwd-try/stfwd-try1 --extra-events=MACHINE_CLEARS.MEMORY_ORDERING
 
 ... we get the following results<sup>[1](#user-content-f1)</sup>:
 
@@ -256,7 +256,7 @@ ALIGN 256
 
 When run, the usual observed behavior is that we get exactly 1 aliasing misprediction for every outer iteration. That is, after doing the 10,000 training loops, one of two actually aliasing loads immediately following (the _payload_) mispredicts. Since we do 10 outer loops, this leads to 10 mispredictions, like this typical run<sup>[7](#user-content-f7)</sup>:
 
-    ./uarch-bench.sh --timer=libpfc --test-name=memory/store-fwd-try/stfwd-raw-trained --extra-events=MACHINE_CLEARS.MEMORY_ORDERING
+    ./uarch-bench.sh --timer=libpfc --test-name=studies/store-fwd-try/stfwd-raw-trained --extra-events=MACHINE_CLEARS.MEMORY_ORDERING
     ...
     stfwd-raw-trained @ 0x0x43e800
                      Benchmark    Sample    Cycles    MACHIN
