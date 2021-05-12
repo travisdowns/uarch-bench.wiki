@@ -74,6 +74,12 @@ John McCalpin's description of how coherency works in KNL and Skylake-SP is exce
 
 [The thesis **Combining static and dynamic approaches to model loop performance in HPC**](https://pdfs.semanticscholar.org/4665/1a6ae327dd5b29da854f2eb1cf48b2014a02.pdf) has lots of good stuff in the appendices A and B, including methodologies for measuring the little-known load matrix size.
 
+## Branch Prediction
+
+[BTB and branch throughput measurement on Cloudflare blog](https://blog.cloudflare.com/branch-predictor/)
+
+
+
 ## Voltage
 
 [Skylake voltage](http://forum.notebookreview.com/threads/undervolting-e-g-skylake-in-linux.807953/) thread on notebook review.
