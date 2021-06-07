@@ -68,6 +68,10 @@ Now that we know how that all works, we can observe the events in the manual are
 ### Cloud Counters
 
 AWS EC2 counters described in [this tweet](https://twitter.com/brendangregg/status/1255609119823683584).
+
+### Misc Links
+
+Falk-style (Gamozo Labs) style event capture: https://github.com/b-shi/PMC-PMI
  
 ---
 
