@@ -60,7 +60,7 @@ Good description of the uncore and QPI linkes, including LLC. For Westmere but p
 
 ## TLB/paging
 
-Reverse engineering of the intermediate paging caches: [Reverse Engineering Hardware Page Table CachesUsing Side-Channel Attacks on the MMU](https://download.vusec.net/papers/revanc_ir-cs-77.pdf)
+Reverse engineering of the intermediate paging caches: [Reverse Engineering Hardware Page Table Caches Using Side-Channel Attacks on the MMU](https://download.vusec.net/papers/revanc_ir-cs-77.pdf) and this similar set of slides: [https://www.usenix.org/system/files/conference/usenixsecurity18/sec18-van_schaik.pdf](https://www.usenix.org/system/files/conference/usenixsecurity18/sec18-van_schaik.pdf).
 
 ## Coherency Etc
 
