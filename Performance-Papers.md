@@ -14,3 +14,6 @@ CPU performance papers, often Intel or x86 specific.
 
 **BlackjackBench: Portable Hardware Characterization with Automated Results Analysis**
 [This paper](https://www.icl.utk.edu/files/publications/2012/icl-utk-525-2012.pdf) has micro-benchmarks designed to suss out hardware details like cache sizes, instruction latencies, etc and includes description of automatically interpreting the results.
+
+[Learning to Superoptimize Real-world Programs](https://arxiv.org/abs/2109.13498)
+Using AI for superoptimization. Introduces a "Big Assembly" benchmark of 25K kernels extracted from open source projects.
