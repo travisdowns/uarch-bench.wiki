@@ -143,6 +143,13 @@ This is the general case of the `pop r12` quirk mentioned above. For example, `c
 
 Reported by Andreas Abel [on StackOverflow](https://stackoverflow.com/q/61980149/149138) with the theory above relating to opcodes shared with 2+ uop variants fleshed out by myself, Andreas and Peter Cordes [in the comments](https://stackoverflow.com/questions/61980149/can-the-simple-decoders-in-recent-intel-microarchitectures-handle-all-1-%c2%b5op-inst/64036743#comment115721079_64036743).
 
+### Page walks are cancelled if there are oustanding address-unknown stores
+
+If a page walk starts for a load and the page walker finds that there are _address-unknown_ stores in the store buffer (stores for which the store-address uop has not completed execution, probably because inputs to the addressing calculation are not available), the page walk will be cancelled, on Skylake family and earlier Intel CPUs.
+
+Details and investigation on [Stack Overflow](https://stackoverflow.com/questions/69664733/why-does-my-intel-skylake-kaby-lake-cpu-incur-a-mysterious-factor-3-slowdown-i/69685404) and [original Twitter thread](https://twitter.com/realhashbreaker/status/1451153362586685440). 
+
+
 # Unconfirmed
 
 I haven't confirmed quirks in this section myself, but they have been reported elsewhere.
