@@ -46,6 +46,8 @@ git push
 
 ## L3/Superqueue
 
+[Detailed reverse engineering of the LLC/LC ring bus using contention](https://www.usenix.org/conference/usenixsecurity21/presentation/paccagnella).
+
 Descripiton of how to map offcore traffic counters to specific locations on the die, and a bit about the types of busses that are involved:
 
 https://software.intel.com/en-us/forums/software-tuning-performance-optimization-platform-monitoring/topic/777530
