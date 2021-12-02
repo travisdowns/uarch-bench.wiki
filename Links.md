@@ -109,3 +109,7 @@ Another [forum post](https://software.intel.com/en-us/forums/software-tuning-per
 # Misc
 
 [Intel, AMD, Graviton cloud CPU share](https://javatar.bluematrix.com/sellside/EmailDocViewer?encrypt=679cc0ab-d495-482e-b8b4-8d6bbc80aa27&co=Jefferies&mime=HTML&id=replaceme@bluematrix.com).
+
+# AMD
+
+[All manuals](https://www.amd.com/en/support/tech-docs) (PPR for perf counters)
