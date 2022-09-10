@@ -40,7 +40,7 @@ git push
 
 [Sandy Bridge physical address to DRAM mapping](http://lackingrhoticity.blogspot.com/2015/05/how-physical-addresses-map-to-rows-and-banks.html) well described. Note that Ivy Bridge is apparently more complex in the channel mapping.
 
-[Method for reverse engineering the physical-DRAM mapping](http://asg.ict.ac.cn/baoyg/downloads/PACT12-BPM.pdf) describes how to determine the DRAM bank mappings by searching for bank collisions via timing.
+[Method for reverse engineering the physical-DRAM mapping](https://liulei-sys-inventor.github.io/files/pact140-liu-final.pdf) describes how to determine the DRAM bank mappings by searching for bank collisions via timing.
 
 [Physical Address Decoding in Intel Xeon v3/v4 CPUs: A Supplemental Datasheet](https://os.itec.kit.edu/downloads/publ_2017_hillenbrand_xeon_decoding.pdf) describes the physical to DRAM mapping down to rank granularity (socket, channel, rank, but not finder). They use a combination of a linear DRAM mapping and the normal interleaved mapping for the same region of DRAM, and then write a token using one mapping and search for it with the other, allowing exact determination of the interleaving function w/o any dependence on timing.
 
